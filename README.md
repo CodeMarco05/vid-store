@@ -1,6 +1,6 @@
 # vidstore
 
-Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wieder her (Projekt WP057 "Software mit KI entwickeln"). Status: `encode`, `decode`, `verify`, `info` und `presets` funktionieren (H.264-mp4, Fehlerkorrektur, Selbstprüfung), auch mit Trägerfilm (`--carrier`). Auf Plattformgröße verkleinerte Videos (z. B. 1080p als 720p/480p) werden erkannt und zurückskaliert. Offen: Test mit echtem Plattform-Upload (Story 6), persistente Daten.
+Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wieder her (Projekt WP057 "Software mit KI entwickeln"). Status: `encode`, `decode`, `verify`, `info` und `presets` funktionieren (H.264-mp4, Fehlerkorrektur, Selbstprüfung), auch mit Trägerfilm (`--carrier`). Auf Plattformgröße verkleinerte Videos (z. B. 1080p als 720p/480p) werden erkannt und zurückskaliert. `just serve` startet eine lokale Weboberfläche auf `http://localhost:3000`. Offen: Test mit echtem Plattform-Upload (Story 6), persistente Daten.
 
 Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md).
 
@@ -12,6 +12,7 @@ Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md),
 
 | Gruppe | Befehle |
 |---|---|
+| Weboberfläche | `just serve` (http://localhost:3000, anderer Port: `just serve --port 8080`): Dateien hochladen, mit allen Optionen umwandeln, decodieren, prüfen, herunterladen; alles liegt in einem temporären Ordner, der beim Beenden gelöscht wird |
 | 1 Video | `just video IN OUT.mp4`, `video-youtube`, `video-color`, `video-4k`, `decode VIDEO [OUT]`, `verify IN VIDEO`, `info IN`, `presets`, `run …` (beliebiger `vidstore`-Befehl) |
 | 2 Trägerfilm | `just transform IN OUT.mp4`, `transform-color`, `transform-subtle` (Stärke 16), `transform-strong` (64), `transform-youtube`; Film: `sample/carrier.mp4` oder `CARRIER=film.mp4 just transform …` |
 | 3 Vorführung | `just showcase-all` (alle Beispiele: erzeugt Beispieltext und -film in `sample/`, codiert, decodiert, vergleicht mit `cmp`; ca. 1,5 min), einzeln `showcase-video`, `showcase-transform`, `showcase-strength` …; `sample-text`, `sample-film` |

@@ -1,23 +1,29 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader, Trägerfilm-Quelle), `codec/carrier.py` (Zellpaare), `codec/rescale.py` (Auflösungssuche) und `cli/transcoder.py` (echte Umwandlung). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader, Trägerfilm-Quelle), `codec/carrier.py` (Zellpaare), `codec/rescale.py` (Auflösungssuche), `service/` (gemeinsame Anwendungsfälle: `pipeline.py`, `transcoder.py`) und `web/` (lokale Weboberfläche, `vidstore serve`). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
-vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
+vidstore ist ein Kommandozeilenwerkzeug mit optionaler lokaler Weboberfläche: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad; die Weboberfläche arbeitet in einem temporären Ordner, der beim Beenden gelöscht wird.
 
 ## Skizze
 
 ```mermaid
 flowchart TD
     User([Nutzer / Terminal]) --> CLI
+    Browser([Browser, localhost:3000]) --> Web
     subgraph vidstore
-      CLI["cli<br/>Typer-Befehle, pipeline.py (Anwendungsfälle, Prüfungen, Meldungen)"]
+      CLI["cli<br/>Typer-Befehle, Meldungen, startet serve"]
+      Web["web<br/>FastAPI, temporärer Arbeitsordner, Aufträge, Seite"]
+      Service["service<br/>pipeline.py (Prüfungen, Port), transcoder.py (Umwandlung)"]
       Codec["codec<br/>Bytes <-> Pixelraster (numpy), stream.py"]
       Video["video<br/>PyAV-Adapter: writer, reader, carrier"]
       Domain["domain<br/>Profile, Kapazität, Chunking, Header, CRC, Reed-Solomon, Fehlerklassen"]
     end
-    CLI --> Codec
-    CLI --> Video
-    CLI --> Domain
+    CLI --> Service
+    CLI -. "serve" .-> Web
+    Web --> Service
+    Service --> Codec
+    Service --> Video
+    Service --> Domain
     Codec --> Domain
     Video --> Domain
     Video --> FFmpeg[("ffmpeg-Bibliotheken<br/>im PyAV-Wheel (H.264)")]
@@ -26,7 +32,7 @@ flowchart TD
     Platform[("Videoplattform, z. B. YouTube<br/>manuell: Upload / Download")] -. "Neu-Kodierung, Skalierung" .-> FS
 ```
 
-Es gibt keine Datenbank und keine Netzwerkzugriffe im Programm. Der Plattform-Upload ist ein manueller Schritt außerhalb von vidstore.
+Es gibt keine Datenbank und keine Netzwerkzugriffe nach außen; die Weboberfläche lauscht standardmäßig nur auf `127.0.0.1`. Der Plattform-Upload ist ein manueller Schritt außerhalb von vidstore.
 
 ### Datenfluss
 - **Encode:** Datei -> Chunks -> Frame-Nachricht (Header, CRC, Reed-Solomon) -> Pixelraster -> Frames -> H.264 -> `<out>.part` -> Selbstprüfung -> `<out>.mp4`
@@ -39,9 +45,11 @@ Es gibt keine Datenbank und keine Netzwerkzugriffe im Programm. Der Plattform-Up
 | `domain/` | Reine Fachlogik: Profile und Presets mit Validierung, Kapazitätsrechnung, Chunking, Frame- und Stream-Header, CRC, Reed-Solomon-Kapselung, Fehlerklassen | Dateien, Video, numpy-Bilder, CLI oder `av` kennen |
 | `codec/` | Bytes <-> Pixelraster (numpy), einzelne Frames rendern und lesen, Strom zusammensetzen (`stream.py`) | `av` importieren, Dateien öffnen |
 | `video/` | **Einziger Ort mit PyAV:** mp4 schreiben, Frames lesen, Trägerfilm als Frame-Quelle (später) | Fachregeln enthalten |
-| `cli/` | Typer-Befehle, Anwendungsfälle (`pipeline.py`): Argumente prüfen, Ausgabeschutz, `.part`-Handling, Fehler in Meldung + Exit-Code 1 übersetzen | Bildlogik enthalten |
+| `service/` | Anwendungsfälle für CLI und Web: Pfadprüfungen und Ausgabeschutz (`pipeline.py`), Port `Transcoder`, echte Umwandlung `VideoTranscoder` (`.part`, Selbstprüfung) | eine Oberfläche (`cli`, `web`) importieren |
+| `cli/` | Typer-Befehle: Argumente, Meldungen, Exit-Codes; `serve` startet die Weboberfläche | Bildlogik enthalten |
+| `web/` | FastAPI-App: temporärer Arbeitsordner (`workspace.py`), Aufträge nacheinander (`jobs.py`), Routen (`server.py`), Seite (`static/`, Schrift Courier Prime) | `cli` importieren |
 
-Abhängigkeitsrichtung: `cli -> codec / video -> domain`. Wird per **import-linter** bei jedem `just check` erzwungen (Meldung nennt Regel und Abhilfe).
+Abhängigkeitsrichtung: `cli / web -> service -> codec / video -> domain`. Wird per **import-linter** bei jedem `just check` erzwungen (Meldung nennt Regel und Abhilfe).
 
 ### Zielstruktur
 ```
@@ -49,8 +57,10 @@ src/vidstore/
   domain/  profiles.py capacity.py chunking.py header.py fec.py errors.py
   codec/   grid.py frame_encoder.py frame_decoder.py stream.py
   video/   writer.py reader.py carrier.py
-  cli/     app.py pipeline.py
-tests/     domain/ codec/ video/ cli/        (spiegelt src)
+  service/ pipeline.py transcoder.py
+  cli/     app.py
+  web/     server.py workspace.py jobs.py static/ (index.html app.js style.css fonts/)
+tests/     domain/ codec/ video/ service/ cli/ web/ scripts/
 ```
 
 ## Technologie-Stack
@@ -72,6 +82,8 @@ tests/     domain/ codec/ video/ cli/        (spiegelt src)
 | Lint/Format | **ruff** | schnell, ein Werkzeug | flake8 + black |
 | Typen | **mypy** (strict) | fängt Agentenfehler früh | pyright |
 | Architekturregeln | **import-linter** | Schichtregeln als automatischer Check | Konvention allein (weich) |
+| Weboberfläche | **FastAPI** (MIT) + **uvicorn** (BSD-3) + **python-multipart** (Apache-2.0); Tests mit **httpx** (BSD-3); Seite ohne Framework (HTML/CSS/JS) | Validierung eingebaut, gut testbar (`TestClient`), kein Build-Schritt | Starlette allein; Standardbibliothek (`cgi` fehlt in 3.13) |
+| Schrift | **Courier Prime** (SIL OFL 1.1, TTF im Paket, mit Lizenzdatei) | Schreibmaschinen-Look, darf gebündelt werden | Special Elite (Apache-2.0) |
 | Binary (spät) | **PyInstaller** | verbreitet für CLI-Binaries mit nativen Wheels | shiv, Nuitka |
 | CI | **GitLab CI** (`.gitlab-ci.yml`): Docker-Runner (Tag `build`), Image `python:3.13-slim`, `uv` und `just` (PyPI `rust-just`) per pip, Stufen `lint` und `test` mit denselben `just`-Rezepten wie lokal, JUnit-Bericht, `UV_FROZEN=1`, Cache über `uv.lock` | Kursvorgabe/Empfehlung; keine Werkzeuge auf dem Runner-Host nötig | Shell-Runner (Tag `shell`: hängt von der Installation auf dem Host ab) |
 | Sicherheit (Woche 8) | **pip-audit**, **pip-licenses**, **gitleaks** | Abhängigkeitsprüfung, Lizenzliste, Secret-Scan | – |
@@ -141,6 +153,14 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - Danach wird jedes Bild (gleiche ausgelieferte Größe Pflicht) bilinear auf die gespeicherte Größe zurückskaliert; eigene numpy-Skalierung mit Pixelmitten-Ausrichtung, kein OpenCV.
 - Gemessen: `youtube`-mp4, auf 720p bzw. 480p bei CRF 28 neu kodiert, decodiert bitgenau (`slow`). Grenze: Originale außerhalb der Liste (z. B. 480×320) werden verkleinert nicht gefunden.
 
+## Weboberfläche (implementiert, `web/`)
+
+- `vidstore serve [--host 127.0.0.1] [--port 3000] [--max-upload-mb 1024] [--max-workspace-mb 2048]`, `just serve [--port N]`.
+- Arbeitsordner: `tempfile.TemporaryDirectory`, beim Beenden (auch Strg+C, auch bei Absturz des Servers) gelöscht; Dateien unter zufälliger ID, Name nur als Datum; Grenzen je Upload und für alle Uploads, Ergebnisse zählen nicht.
+- Aufträge (`encode`, `decode`, `verify`) laufen in einem Arbeits-Thread nacheinander; Fehler beenden nur den Auftrag. Die Seite fragt den Status jede Sekunde ab.
+- Fortschritt: `service` meldet `(Phase, erledigt, gesamt)` über eine optionale Rückruffunktion (Encode: Bilderzahl exakt vorab über `stream.frame_count`, mit Selbstprüfung beide Durchläufe gegen eine Summe; Decode: Summe nach den META-Bildern). Restzeit linear hochgerechnet; gemessen: nach 2,4 s Vorhersage 15,9 s, tatsächlich 17,0 s (1 MB, `bw-hd`).
+- Fehler immer `{"error": …}` (400/404/413, 500 ohne Details). Seite setzt Nutzerdaten nur als Text ein. API-Doku (`/docs`) ist abgeschaltet.
+
 ## CLI (implementiert, `cli/`)
 
 - `app.py`: Typer-Befehle `encode`, `decode`, `verify`, `info`, `presets`, `--version`; jede Hilfe mit Wertebereichen und Beispiel. Erwartete Fehler (`VidstoreError`) werden zentral in `Error: …` auf stderr und Exit 1 übersetzt; Bedienfehler der CLI-Bibliothek Exit 2.
@@ -197,6 +217,9 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Auflösungssuche/Rückskalierung nicht zusammen mit dem Trägerfilm | Teamentscheidung (Marco): eigener kleiner Schritt (Story 8) | beides in einem Schritt |
 | 2026-11-13 | Trägerflag im bisher reservierten BOOT-Byte, Stärke nicht gespeichert, Schachbrett-Rand bleibt | Format bleibt 13 Byte / Version 1; Decoder braucht die Stärke nicht; Rand für spätere Ausrichtung | Feld + Version 2; Stärke wie in der Beschreibung speichern; Film bis zum Rand |
 | 2026-11-13 | Rückskalierung mit eigener bilinearer numpy-Skalierung im `codec`; Kandidaten kleinste zuerst; Suche nur in den ersten 3 Bildern | kein neues Paket, Codec braucht kein Video; 4K zuerst kostete im Test das Vierfache; begrenzte Suche verhindert minutenlanges Skalieren fremder Videos (Lehre Anlauf 1) | PyAV/swscale im Decoder; OpenCV |
+| 2026-11-13 | Weboberfläche mit FastAPI, temporärem Arbeitsordner, Aufträgen nacheinander; Grenze 1 GB je Datei (Marco, statt vorgeschlagener 500 MB), 2 GB alle Uploads | Plan des Agenten, von Marco freigegeben; Aufträge im Hintergrund, weil Umwandeln Minuten dauern kann | Starlette; Standardbibliothek; Prozess-Pool |
+| 2026-11-13 | Gemeinsamer Anwendungsteil `service/` (vorher in `cli/`), import-linter: `web` importiert nicht `cli`, `service` keine Oberfläche | Web nutzt dieselben Prüfungen und dieselbe Umwandlung; CLI darf `serve` starten | Web importiert aus `cli/` |
+| 2026-11-13 | `httpx2` (von Starlette 1.x für den TestClient empfohlen) nicht installiert, bei `httpx` geblieben | Herkunft des Pakets ungeprüft, Name typosquatting-verdächtig; `httpx` funktioniert (nur Warnung) | sofort `httpx2` installieren |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

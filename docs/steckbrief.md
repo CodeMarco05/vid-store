@@ -37,7 +37,7 @@ Technikinteressierte und Studierende, die Grenzen messen wollen: wie viele Bits 
 - Plattformkompression ist verlustbehaftet und unvorhersehbar; Robustheit muss früh gemessen werden (Story 6).
 - Lizenz des in PyAV gebündelten ffmpeg/x264 vor Weitergabe eines Binaries klären.
 - Nutzungsbedingungen von Videoplattformen; Plattformen können Videos löschen oder neu kodieren.
-- Specs 01–08 sind umgesetzt, aber noch nicht von beiden Teammitgliedern freigegeben.
+- Specs 01–09 sind umgesetzt, aber noch nicht von beiden Teammitgliedern freigegeben.
 
 ## Änderungsprotokoll
 | Datum | Änderung gegenüber der ersten Version | Grund |

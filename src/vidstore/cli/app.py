@@ -250,6 +250,27 @@ def info(
     typer.echo(f"Duration: {estimate.duration_seconds:.1f} s")
 
 
+@app.command(epilog="Example:  vidstore serve --port 8080")
+def serve(
+    host: Annotated[
+        str, typer.Option("--host", help="Address to listen on. Only this computer by default.")
+    ] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", min=1, max=65535, help="Port, 1-65535.")] = 3000,
+    max_upload_mb: Annotated[
+        int, typer.Option("--max-upload-mb", min=1, help="Largest upload in MB.")
+    ] = 1024,
+    max_workspace_mb: Annotated[
+        int, typer.Option("--max-workspace-mb", min=1, help="All uploads together, in MB.")
+    ] = 2048,
+) -> None:
+    """Start the local web UI (files live in a temporary folder until it stops)."""
+    from vidstore.web import server  # imported here: the other commands do not need the web stack
+
+    server.serve(
+        host=host, port=port, max_upload_mb=max_upload_mb, max_workspace_mb=max_workspace_mb
+    )
+
+
 @app.command()
 def presets() -> None:
     """List the presets with their values and the payload per frame."""

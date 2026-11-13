@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>vidstore</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="nav">
+    <a href="#files">Files</a>
+    <a href="#encode">Encode</a>
+    <div class="logo" aria-label="vidstore"><span>VID</span><span>STORE</span></div>
+    <a href="#decode">Decode / Verify</a>
+    <a href="#jobs" class="nav-button">Jobs <span id="job-count"></span></a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <h1>Any File,<br>Hidden In<br>A Video</h1>
+        <p class="lead">Upload a file, turn it into an mp4 of pixel cells &mdash; plain or drawn onto a film &mdash; and get it back bit for bit, even after re-encoding.</p>
+        <div class="buttons">
+          <label class="button primary" for="file-input">Upload files</label>
+          <a class="button secondary" href="#encode">Encode settings</a>
+        </div>
+        <p class="caption">Temporary workspace &middot; everything is deleted when the server stops</p>
+      </div>
+      <svg class="art" viewBox="0 0 400 440" aria-hidden="true">
+        <g class="rays"></g>
+        <g class="cells"></g>
+      </svg>
+    </section>
+
+    <div id="message" class="message" role="status" hidden></div>
+
+    <section id="files" class="panel">
+      <h2>Files</h2>
+      <div id="drop" class="drop">
+        <input id="file-input" type="file" multiple hidden>
+        <p>Drop files here or <label for="file-input" class="link">choose files</label></p>
+        <p class="hint" id="limits"></p>
+        <progress id="upload-progress" max="100" value="0" hidden></progress>
+      </div>
+      <table class="files">
+        <thead><tr><th>Name</th><th>Size</th><th>Type</th><th>From</th><th></th></tr></thead>
+        <tbody id="file-rows"></tbody>
+      </table>
+      <p class="empty" id="no-files">No files yet.</p>
+    </section>
+
+    <section id="encode" class="panel">
+      <h2>Encode</h2>
+      <form id="encode-form" class="grid">
+        <label>File<select name="file_id" required></select></label>
+        <label>Preset<select name="preset"></select></label>
+        <label>Colour (bits per cell)
+          <select name="color_bits">
+            <option value="1">1 &middot; black / white</option>
+            <option value="2">2 &middot; four grays</option>
+            <option value="3">3 &middot; eight colours</option>
+          </select>
+        </label>
+        <label>Cell size (px)<input name="cell_size" type="number"></label>
+        <label>Width (px)<input name="width" type="number" step="2"></label>
+        <label>Height (px)<input name="height" type="number" step="2"></label>
+        <label>Frames per second<input name="fps" type="number"></label>
+        <label>Repeat each frame<input name="repeat" type="number"></label>
+        <label>Error correction (parity bytes)<input name="nsym" type="number"></label>
+        <label>Carrier film<select name="carrier_id"><option value="">none &middot; plain cells</option></select></label>
+        <label>Strength <output id="strength-value"></output>
+          <input name="strength" type="range">
+        </label>
+        <label>Output name<input name="output_name" type="text" placeholder="file name + .mp4"></label>
+        <label class="check"><input name="verify" type="checkbox" checked> Check the video after writing (self-check)</label>
+        <p class="estimate" id="estimate">Choose a file to see the estimate.</p>
+        <div class="buttons">
+          <button class="button primary" type="submit">Encode</button>
+          <button class="button secondary" type="button" id="reset">Reset to preset</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="decode" class="panel two">
+      <form id="decode-form">
+        <h2>Decode</h2>
+        <label>Video<select name="file_id" required></select></label>
+        <label>Output name<input name="output_name" type="text" placeholder="stored file name"></label>
+        <div class="buttons"><button class="button primary" type="submit">Decode</button></div>
+      </form>
+      <form id="verify-form">
+        <h2>Verify</h2>
+        <label>Original file<select name="file_id" required></select></label>
+        <label>Video<select name="video_id" required></select></label>
+        <div class="buttons"><button class="button primary" type="submit">Verify</button></div>
+      </form>
+    </section>
+
+    <section id="jobs" class="panel">
+      <h2>Jobs</h2>
+      <p class="hint">Jobs run one after the other. Results appear in the file list.</p>
+      <table class="jobs">
+        <thead><tr><th>Job</th><th>On</th><th>Status / progress</th><th>Elapsed</th><th>Result</th></tr></thead>
+        <tbody id="job-rows"></tbody>
+      </table>
+      <p class="empty" id="no-jobs">No jobs yet.</p>
+    </section>
+  </main>
+
+  <footer>vidstore &middot; local web UI &middot; font: Courier Prime (SIL Open Font License)</footer>
+</body>
+</html>

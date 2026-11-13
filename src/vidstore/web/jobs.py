@@ -1,0 +1,132 @@
+"""Background jobs of the web UI: one worker thread, one job at a time, in submission order.
+
+A job is a function returning a ``JobOutcome``. Expected errors (``VidstoreError``) fail the
+job with their message; anything else fails it with a short "internal error" (no details).
+The worker keeps running either way. Spec: docs/specs/09-weboberflaeche.md
+"""
+
+import logging
+import queue
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+from vidstore.domain.errors import VidstoreError
+
+JobKind = Literal["encode", "decode", "verify"]
+JobStatus = Literal["queued", "running", "done", "failed"]
+Report = Callable[[str, int, int | None], None]  # (phase, done, total) while a job runs
+
+_log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class JobOutcome:
+    result_id: str | None = None  # new file in the workspace (encode/decode)
+    matches: bool | None = None  # verify
+
+
+@dataclass
+class Job:
+    id: str
+    kind: JobKind
+    label: str  # what the job works on, for the UI
+    status: JobStatus
+    created: float
+    started: float | None = None
+    finished: float | None = None
+    error: str | None = None
+    result_id: str | None = None
+    matches: bool | None = None
+    phase: str | None = None  # e.g. encoding, checking, decoding
+    done: int = 0  # frames processed
+    total: int | None = None  # frames expected, None while unknown
+
+
+def estimate_remaining(elapsed: float, done: int, total: int | None) -> float | None:
+    """Seconds left, extrapolated linearly from the time the ``done`` frames took."""
+    if total is None or done <= 0:
+        return None
+    done = min(done, total)
+    return elapsed * (total - done) / done
+
+
+_Work = Callable[[Report], JobOutcome]
+
+
+class JobRunner:
+    def __init__(self) -> None:
+        self._jobs: dict[str, Job] = {}
+        self._queue: queue.Queue[tuple[Job, _Work] | None] = queue.Queue()
+        self._lock = threading.Lock()
+        self._stopped = False
+        self._thread = threading.Thread(target=self._work, name="vidstore-jobs", daemon=True)
+        self._thread.start()
+
+    def submit(self, kind: JobKind, label: str, work: Callable[[], JobOutcome]) -> Job:
+        """A job that reports no progress."""
+        return self.submit_with_progress(kind, label, lambda report: work())
+
+    def submit_with_progress(self, kind: JobKind, label: str, work: _Work) -> Job:
+        """``work`` receives a ``report(phase, done, total)`` function for its progress."""
+        with self._lock:
+            if self._stopped:
+                raise RuntimeError("job runner is stopped")
+            job = Job(uuid.uuid4().hex, kind, label, "queued", time.time())
+            self._jobs[job.id] = job
+        self._queue.put((job, work))
+        return self.get(job.id)
+
+    def get(self, job_id: str) -> Job:
+        with self._lock:
+            job = self._jobs[job_id]
+            return Job(**vars(job))  # a copy: the worker keeps changing the original
+
+    def list(self) -> list[Job]:
+        with self._lock:
+            ids = sorted(self._jobs, key=lambda i: self._jobs[i].created)
+        return [self.get(i) for i in ids]
+
+    def stop(self) -> None:
+        """Finish the running job, drop the rest, end the worker thread."""
+        with self._lock:
+            if self._stopped:
+                return
+            self._stopped = True
+        self._queue.put(None)
+        self._thread.join(timeout=60)
+
+    def _update(self, job: Job, **changes: object) -> None:
+        with self._lock:
+            for name, value in changes.items():
+                setattr(job, name, value)
+
+    def _work(self) -> None:
+        while (item := self._queue.get()) is not None:
+            job, work = item
+            if self._stopped:
+                break
+            self._update(job, status="running", started=time.time())
+
+            def report(phase: str, done: int, total: int | None, job: Job = job) -> None:
+                self._update(job, phase=phase, done=done, total=total)
+
+            try:
+                outcome = work(report)
+            except VidstoreError as error:
+                self._update(job, status="failed", error=str(error), finished=time.time())
+            except Exception as error:  # keep the worker alive, never leak details
+                _log.exception("job %s crashed", job.id)
+                message = f"internal error ({type(error).__name__})"
+                self._update(job, status="failed", error=message, finished=time.time())
+            else:
+                self._update(
+                    job,
+                    status="done",
+                    result_id=outcome.result_id,
+                    matches=outcome.matches,
+                    finished=time.time(),
+                )

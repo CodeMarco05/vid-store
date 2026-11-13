@@ -106,3 +106,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** Befehle in vier Gruppen (Video, Trägerfilm, Vorführung, Entwicklung); `just showcase-all` erzeugt Beispieltext und -film, codiert sieben Varianten und prüft jede mit `cmp` (alle bitgenau, ca. 1,5 min). CI-Rezepte unverändert.
 - **Entscheidung:** angepasst: Vorlage an unsere CLI angeglichen (`--color 3` statt `color`, `info` nur für Dateien, kein `build`, weil PyInstaller noch fehlt). Gemerkt durch: jedes Rezept einmal wirklich ausgeführt; dabei fiel ein Fehler im `fmt`-Rezept auf.
 - **Nächstes Mal:** Vorführung für die Präsentation (Woche 9) mit einem echten Film proben.
+
+### 2026-11-13 – Weboberfläche mit `just serve`
+- **Autor:** Marco Brandt
+- **Story / Commit / MR:** Story 12, Spec 09; noch nicht committet (wir prüfen erst). Eintrag: `project-course/entries/018-weboberflaeche.md`
+- **An den Agenten gegeben:** Wunsch nach einer lokalen Weboberfläche mit temporärem Ordner; zuerst einen Plan verlangt, dann „genau so bauen“ mit Schreibmaschinenschrift und Farbgebung nach Vorbild einer Webseite. Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** `just serve` öffnet `localhost:3000`: Hochladen, Encode mit allen Optionen (auch Trägerfilm), Decode, Verify, Herunterladen; der Ordner verschwindet beim Beenden. 75 neue Tests, echter Lauf im Browser.
+- **Entscheidung:** angepasst – Upload-Grenze auf 1 GB statt der vorgeschlagenen 500 MB, alle Eingabeoptionen in die Oberfläche, `--port` für `just serve`. Gemerkt durch: eigene Tests im Browser. Fehler des Agenten: Beim Stoppen des Testservers traf er einen Prozess meines Browsers statt des Servers.
+- **Nächstes Mal:** Fortschritt/Restzeit für Aufträge; gemeinsam entscheiden, ob die Weboberfläche ins Produkt (und in die Präsentation) gehört.

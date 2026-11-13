@@ -9,10 +9,13 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "av>=19.0.2",
+    "fastapi>=0.162.6",
     "msgspec>=0.22.0",
     "numpy>=2.5.4",
+    "python-multipart>=0.0.33",
     "reedsolo>=1.7.0",
     "typer>=0.29.1",
+    "uvicorn>=0.54.0",
 ]
 
 [project.scripts]
@@ -24,6 +27,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "hypothesis>=6.170.15",
     "import-linter>=2.16",
     "mypy>=2.4.1",
@@ -51,21 +55,27 @@ root_package = "vidstore"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "domain is pure (no codec, video, service or cli imports)"
+name = "domain is pure (no codec, video, service, cli or web imports)"
 type = "forbidden"
 source_modules = ["vidstore.domain"]
-forbidden_modules = ["vidstore.codec", "vidstore.video", "vidstore.service", "vidstore.cli"]
+forbidden_modules = ["vidstore.codec", "vidstore.video", "vidstore.service", "vidstore.cli", "vidstore.web"]
 
 [[tool.importlinter.contracts]]
 name = "codec and video know nothing about the use cases or user interfaces"
 type = "forbidden"
 source_modules = ["vidstore.codec", "vidstore.video"]
-forbidden_modules = ["vidstore.service", "vidstore.cli"]
+forbidden_modules = ["vidstore.service", "vidstore.cli", "vidstore.web"]
 
 [[tool.importlinter.contracts]]
 name = "service does not import a user interface"
 type = "forbidden"
 source_modules = ["vidstore.service"]
+forbidden_modules = ["vidstore.cli", "vidstore.web"]
+
+[[tool.importlinter.contracts]]
+name = "the web UI does not import the CLI (the CLI only starts it)"
+type = "forbidden"
+source_modules = ["vidstore.web"]
 forbidden_modules = ["vidstore.cli"]
 
 [[tool.importlinter.contracts]]
@@ -77,7 +87,7 @@ forbidden_modules = ["vidstore.codec", "vidstore.cli"]
 [[tool.importlinter.contracts]]
 name = "only the video adapter imports PyAV"
 type = "forbidden"
-source_modules = ["vidstore.domain", "vidstore.codec", "vidstore.service", "vidstore.cli"]
+source_modules = ["vidstore.domain", "vidstore.codec", "vidstore.service", "vidstore.cli", "vidstore.web"]
 forbidden_modules = ["av"]
 allow_indirect_imports = true
 

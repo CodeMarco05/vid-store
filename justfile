@@ -58,6 +58,11 @@ presets:
 run *ARGS:
     uv run vidstore {{ ARGS }}
 
+# Start the web UI on http://localhost:3000 (other port: `just serve --port 8080`)
+[group('1 video')]
+serve *OPTIONS:
+    uv run vidstore serve {{ OPTIONS }}
+
 # ---------------------------------------------------------------------------
 # 2. Film transform: the result looks like a film, the file hides in its pixels
 #    The film is sample/carrier.mp4 (create it with `just sample-film`) or CARRIER=...

@@ -69,5 +69,13 @@ Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
 - [x] Ausgabe nie der Film oder die Eingabe (auch mit `--force`, auch als `.part`)
 - Spec: [`07-traegerfilm.md`](specs/07-traegerfilm.md) (Entwurf, umgesetzt, Freigabe ausstehend). Auf Wunsch vor der MVP-Linie umgesetzt; Reihenfolge-Abweichung offen vermerkt.
 
+## Story 12 – Weboberfläche (`just serve`)
+Als Nutzer:in will ich im Browser Dateien hochladen, mit allen Einstellungen umwandeln, zurückholen und herunterladen, ohne dass etwas liegen bleibt. (Auf Wunsch zusätzlich gebaut, außerhalb der MVP-Reihenfolge.)
+- [x] `just serve` startet `http://localhost:3000` (`--port` wählbar), temporärer Arbeitsordner wird beim Beenden gelöscht
+- [x] Hochladen, Liste, Herunterladen, Löschen; Grenzen 1 GB je Datei, 2 GB gesamt
+- [x] Encode mit allen Optionen (inkl. Trägerfilm, Stärke, Selbstprüfung, Ausgabename), Decode, Verify als Aufträge nacheinander
+- [x] Fortschritt und Restzeit je Auftrag (Balken, Phase, „noch etwa mm:ss“, voraussichtliches Ende)
+- Spec: [`09-weboberflaeche.md`](specs/09-weboberflaeche.md) (Entwurf, umgesetzt, Freigabe ausstehend)
+
 ## Story 11 – Optionale Beschleunigung
 - [ ] Frames parallel rendern, abgebrochene Encodes fortsetzen
