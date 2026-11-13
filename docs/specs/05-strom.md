@@ -31,7 +31,7 @@ Die Spec ist groß genug für zwei Commits:
 | Breite | u16 | wie Profil |
 | Höhe | u16 | wie Profil |
 | META-Bilder `m` | u16 | ≥ 1 |
-| Reserviert | u8 | `0` (Trägerflag, Story 10) |
+| Flags | u8 | Bit 0 = Träger (seit Spec 07); andere Bits 0 |
 
 Entpacken baut daraus ein `Profile`; ungültige Werte → Fehler (die Prüfung aus `Profile` gilt).
 
@@ -114,3 +114,4 @@ Ausstehend (Namen + Datum): Marco Brandt: ____ · Carlo Derouaux: ____
 ## Änderungen nach Freigabe
 | Datum | Was | Warum |
 |---|---|---|
+| 2026-11-13 | Reserviertes Byte wird Flag-Byte (Bit 0 = Träger); Test „reserviertes Byte ≠ 0“ prüft jetzt „unbekanntes Flag-Bit“ | Spec 07 (Trägerfilm); Spec noch nicht freigegeben, Änderung offen vermerkt |
