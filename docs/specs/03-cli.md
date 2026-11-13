@@ -75,3 +75,4 @@ Ausstehend (Namen + Datum): Marco Brandt: ____ · Carlo Derouaux: ____
 ## Änderungen nach Freigabe
 | Datum | Was | Warum |
 |---|---|---|
+| 2026-11-13 | Standard-Backend ist `VideoTranscoder` (Spec 06) statt "not implemented yet"; Test `test_without_a_backend_the_commands_say_so_after_all_checks` ersetzt durch Ende-zu-Ende-Tests | Umwandlung existiert jetzt (Spec noch nicht freigegeben, daher kein formaler Änderungsfall, aber offen vermerkt) |

@@ -29,9 +29,5 @@ class InputError(VidstoreError):
     """A path or file given by the user cannot be used (missing, exists, same file, ...)."""
 
 
-class NotImplementedYetError(VidstoreError):
-    """The requested part of the pipeline is not implemented yet."""
-
-
 class VideoError(VidstoreError):
     """A video file cannot be written or read (not a video, no video stream, damaged)."""

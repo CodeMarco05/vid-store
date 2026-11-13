@@ -1,6 +1,6 @@
 # vidstore
 
-Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wieder her (Projekt WP057 "Software mit KI entwickeln"). Status: CLI, Chunking, Frame-Header und Fehlerkorrektur fertig; die eigentliche Umwandlung (Raster, Video) fehlt noch, `encode`/`decode`/`verify` melden das.
+Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wieder her (Projekt WP057 "Software mit KI entwickeln"). Status: `encode`, `decode`, `verify`, `info` und `presets` funktionieren (H.264-mp4, Fehlerkorrektur, Selbstprüfung). Offen: Test gegen echte Plattform-Neukodierung (Story 6), Rückskalierung, persistente Daten.
 
 Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md).
 
@@ -30,7 +30,7 @@ vidstore presets
 `vidstore <befehl> --help` zeigt Details und ein Beispiel. Fehler erscheinen als `Error: …` mit Exit-Code 1. Eine Ausgabe überschreibt nie die Eingabe oder das Video, auch nicht mit `--force`.
 
 ## CI (GitLab)
-`.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Die langsamen Tests (`just test-all`, brauchen ffmpeg) laufen noch nicht in CI.
+`.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Kleine Video-Tests (480×320, PyAV mit gebündeltem ffmpeg) laufen auch in CI; die langsamen Tests (`just test-all`: große Presets, 1-MB-Laufzeit, ca. 30 s) noch nicht.
 
 ## Definition of Done
 Eine Story ist fertig, wenn

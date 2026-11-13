@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom). Noch offen: `video/`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader) und `cli/transcoder.py` (echte Umwandlung). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
 
@@ -100,7 +100,7 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 | `header.py` | Block fester Größe: `Sync 0xA5 · Typ · Index u32 · Länge u32 · CRC32 · Nutzdaten · 0x00-Auffüllung` (14 Byte Header, Big-Endian) | Funktionen `pack`/`unpack` (nur `Message`) | Spec 01 |
 | `fec.py` | Reed-Solomon, `nsym` Paritätsbytes je Block (Standard 32 → korrigiert 16 Byte/Block), Blöcke gleichmäßig verteilt und byteweise **verschränkt**; ein Burst von `n·nsym/2` Byte wird korrigiert | Protokoll `ErrorCorrector` (`ReedSolomonCorrector`) | `docs/specs/02-fehlerkorrektur.md` |
 | `records.py` | BOOT-Datensatz (feste 13 Byte: Version, Profil, Anzahl META-Bilder) und META-Datensatz (msgspec/msgpack: Name, Größe, sha256) mit Prüfung, `file_info` (sha256 blockweise) | – | `docs/specs/05-strom.md` |
-| `errors.py` | `VidstoreError` mit `InvalidParameterError`, `ChunkSequenceError`, `FrameError`, `FecError`, `StreamError` | – | – |
+| `errors.py` | `VidstoreError` mit `InvalidParameterError`, `ChunkSequenceError`, `FrameError`, `FecError`, `StreamError`, `VideoError` | – | – |
 
 **Mehrstufiger Schutz gegen falsche Daten:** Reed-Solomon repariert oder scheitert laut (`FecError`); in seltenen Fällen kann es über dem Limit fehlkorrigieren, das fängt die CRC32 der Nachricht ab; ein leeres/weißes Bild fängt das Sync-Byte ab; am Ende prüft die Pipeline sha256 der ganzen Datei. Test `test_heavy_random_damage_never_yields_a_wrong_message` sichert die Kette ab.
 
@@ -120,6 +120,13 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - BOOT-Bilder in festem Layout (1 Bit, Zelle 16, nsym 32, Auflösung aus der Bildgröße), damit der Decoder ohne Vorwissen startet; Suche höchstens in den ersten 300 Bildern.
 - `encode_frames(source, info, profile)` prüft alles vorab und liest dann Chunk für Chunk (konstanter Speicher). `decode_frames(images, sink)` schreibt fortlaufend und gibt erst nach vollständigen Daten + sha256 den `FileInfo` zurück, sonst `StreamError`; aufräumen (`.part`) macht der Aufrufer.
 - Beschädigte Kopien werden übersprungen (Wiederholung heilt); fehlende Indizes werden benannt; gleicher Index mit anderem Inhalt, falsche Reihenfolge, mehr Daten als angekündigt, BOOT mitten im Strom → `StreamError`. Gespeicherter Dateiname wird vor dem Schreiben geprüft (kein Pfadanteil, ≤ 255 Byte).
+
+## Video und Umwandlung (implementiert, `video/`, `cli/transcoder.py`)
+
+- `video/writer.py` `write_video(frames, path, fps)`: H.264 (`libx264`), CRF 18, x264-Voreinstellung `medium`, `yuv420p`, Container immer mp4. `video/reader.py` `read_video(path)`: Bilder als RGB, eins nach dem anderen. Der Adapter kennt nur Bilder (import-linter: `video` importiert weder `codec` noch `cli`).
+- `VideoTranscoder` setzt den Port `Transcoder` um: Encode = `file_info` → Strom → `<ziel>.part` → Selbstprüfung (Decode + sha256) → `os.replace`; Decode = Teildatei im Zielordner → Prüfung → `os.replace`; ohne OUTPUT gespeicherter Name im aktuellen Ordner, nie überschreiben. Bei jedem Fehler wird die Teildatei gelöscht, ein altes Ziel bleibt.
+- Writer/Reader werden hineingereicht: Fehlerfälle (Schreibfehler, verfälschtes Video) sind ohne echtes Video testbar.
+- Messung (MacBook, 10 Kerne, ein Prozess): 1 MB mit `bw-hd` ≈ 17 s Encode inkl. Selbstprüfung, ≈ 7 s Decode. Profil: ca. 60 % Reed-Solomon (reines Python), 20 % x264, 20 % numpy. Beschleunigung ist Story 11.
 
 ## CLI (implementiert, `cli/`)
 
@@ -170,6 +177,9 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | BOOT-Datensatz als feste 13-Byte-Struktur mit Formatversion, BOOT-Bilder fest 1 Bit / Zelle 16 / nsym 32, 4 Kopien | ohne Vorwissen und ohne Bibliothek lesbar; Version erlaubt spätere Formatänderung mit klarer Meldung (Agent-Vorschlag, Carlo gab Go ohne Änderung) | BOOT ebenfalls per msgspec; Zelle 32 |
 | 2026-11-13 | META per msgspec/msgpack, Dateiname wird bei Encode und Decode geprüft | kompakt, typgeprüftes Entpacken; Name aus dem Video ist fremde Eingabe (Pfadangriff) | JSON |
 | 2026-11-13 | Decoder vergleicht Duplikate nur mit dem vorigen Bild (Strom ist geordnet) und schreibt fortlaufend, Prüfung am Ende | konstanter Speicher; falsche Reihenfolge wird laut gemeldet | Menge aller Indizes (verträgt Umordnung); alles im Speicher sammeln |
+| 2026-11-13 | Video-Adapter als zwei Funktionen (`write_video`, `read_video`), in `VideoTranscoder` hineingereicht; `video` kennt keine Raster/Ströme (import-linter) | austauschbar und ohne echtes Video testbar; Adapter bleibt dünn | Klassen mit Protokoll; feste Kopplung |
+| 2026-11-13 | Teildatei beim Decode im Zielordner, ohne OUTPUT nie überschreiben | `os.replace` ist nur im selben Dateisystem atomar (Test, durch Mutationsprobe ergänzt); `force` fehlt im Port | Teildatei im Temp-Ordner; `force` an den Port durchreichen |
+| 2026-11-13 | Platzhalter `UnavailableTranscoder` und `NotImplementedYetError` entfernt, CLI nutzt `VideoTranscoder` | Spec-03-Verhalten "not implemented yet" durch Spec 06 abgelöst; der zugehörige Test wurde wegen der Spec-Änderung ersetzt | Platzhalter behalten (toter Code) |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

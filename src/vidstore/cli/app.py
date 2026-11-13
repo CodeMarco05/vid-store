@@ -10,11 +10,11 @@ import typer
 
 from vidstore.cli.pipeline import (
     Transcoder,
-    UnavailableTranscoder,
     check_decode_paths,
     check_encode_paths,
     check_verify_paths,
 )
+from vidstore.cli.transcoder import VideoTranscoder
 from vidstore.domain.capacity import check_usable, payload_per_frame, plan
 from vidstore.domain.errors import InputError, VidstoreError
 from vidstore.domain.profiles import (
@@ -70,7 +70,7 @@ def _handled[**P, R](function: Callable[P, R]) -> Callable[P, R]:
 
 def _transcoder(context: typer.Context) -> Transcoder:
     backend: Transcoder | None = context.obj
-    return backend if backend is not None else UnavailableTranscoder()
+    return backend if backend is not None else VideoTranscoder()
 
 
 def _profile(

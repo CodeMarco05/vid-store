@@ -1,19 +1,14 @@
 """CLI use cases: path checks, output protection and the transcoder port.
 
-The real conversion (codec + video stages) plugs in through ``Transcoder``; until it exists the
-default raises ``NotImplementedYetError``. Spec: docs/specs/03-cli.md
+The real conversion (``cli/transcoder.py``, codec + video) plugs in through ``Transcoder``;
+tests replace it with a fake. Specs: docs/specs/03-cli.md, docs/specs/06-video-und-pipeline.md
 """
 
 from pathlib import Path
 from typing import Protocol
 
-from vidstore.domain.errors import InputError, NotImplementedYetError
+from vidstore.domain.errors import InputError
 from vidstore.domain.profiles import Profile
-
-_NOT_READY = (
-    "{what} is not implemented yet: the raster and video stages are still missing "
-    "(backlog stories 3, 4 and 6)"
-)
 
 
 class Transcoder(Protocol):
@@ -26,19 +21,6 @@ class Transcoder(Protocol):
         ...
 
     def verify(self, source: Path, video: Path) -> bool: ...
-
-
-class UnavailableTranscoder:
-    """Default until the pipeline exists: says so instead of pretending."""
-
-    def encode(self, source: Path, target: Path, profile: Profile, verify: bool) -> None:
-        raise NotImplementedYetError(_NOT_READY.format(what="encoding"))
-
-    def decode(self, video: Path, target: Path | None) -> Path:
-        raise NotImplementedYetError(_NOT_READY.format(what="decoding"))
-
-    def verify(self, source: Path, video: Path) -> bool:
-        raise NotImplementedYetError(_NOT_READY.format(what="verifying"))
 
 
 def _same_file(first: Path, second: Path) -> bool:

@@ -420,15 +420,3 @@ def test_backend_errors_become_a_short_message_without_traceback(files: Path) ->
     assert result.exit_code == 1
     assert "Error: checksum mismatch" in result.output
     assert "Traceback" not in result.output
-
-
-def test_without_a_backend_the_commands_say_so_after_all_checks(files: Path) -> None:
-    for args in (
-        ["encode", str(files / "data.bin"), str(files / "out.mp4")],
-        ["decode", str(files / "film.mp4")],
-        ["verify", str(files / "data.bin"), str(files / "film.mp4")],
-    ):
-        result = run(args)
-        assert result.exit_code == 1
-        assert "not implemented yet" in result.output
-        assert "Traceback" not in result.output

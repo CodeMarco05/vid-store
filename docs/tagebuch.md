@@ -74,3 +74,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** Spec 05 mit acht markierten Agent-Entscheidungen (E1–E8) und Alternativen; `domain/records.py` und `codec/stream.py` mit 110 neuen Tests, gesamt 341 grün. Mutationsprobe: 2 von 17 eingebauten Fehlern blieben zunächst unbemerkt (zu kleine BOOT-Bilder, verlorenes META-Bild), zwei Tests ergänzt.
 - **Entscheidung:** übernommen; E1–E8 ohne Änderung. Gemerkt durch: Mutationsprobe, nicht durch die grünen Tests. Grenze: nur synthetische Schäden, keine echte Kompression; Strom muss geordnet sein.
 - **Nächstes Mal:** E1–E8 vor der Freigabe noch einmal bewusst prüfen; Video-Adapter (Teilschritt 3).
+
+### 2026-11-13 – Video-Adapter und echte Umwandlung
+- **Autor:** Marco Brandt
+- **Story / Commit / MR:** Stories 0, 4, 5, 7; Spec 06 (ändert Spec 03); Commit siehe Git-Verlauf. Eintrag: `project-course/entries/014-video-und-pipeline.md`
+- **An den Agenten gegeben:** "Video-Adapter mit PyAV-Writer und -Reader, Encode und Decode, alles testbar". Zwischenfrage: lässt sich Encode/Decode parallelisieren? Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** `vidstore encode`/`decode`/`verify` funktionieren erstmals wirklich (H.264, CRF 18), bitgenau für 1, 2 und 3 Bit; `.part` + atomares Umbenennen, Selbstprüfung. 1 MB: ≈ 17 s Encode inkl. Prüfung, ≈ 7 s Decode.
+- **Entscheidung:** übernommen. Ein alter CLI-Test ("not implemented yet") wurde bewusst ersetzt, weil sich die Spec geändert hat, nicht um grün zu werden. Gemerkt durch Mutationsprobe: Ort der Decode-Teildatei war ungetestet, und der erste neue Test dafür war selbst zu schwach. Parallelisierung nur beantwortet, nicht gebaut.
+- **Nächstes Mal:** Story 6 (echte Neukodierung) vor jeder Beschleunigung; Spec 06 gemeinsam prüfen.
