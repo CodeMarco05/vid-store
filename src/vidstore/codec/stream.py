@@ -3,6 +3,7 @@
 ``BOOT x 4 | META x m | DATA x d``, every logical image shown ``repeat`` times.
 Each image = grid(fec(header message)). BOOT images use a fixed layout (1 bit, cell 16,
 nsym 32) so the decoder can read the settings without knowing them.
+With a carrier (spec 07) META/DATA images are drawn on film frames, one per copy.
 No video: images are numpy arrays. Spec: docs/specs/05-strom.md
 """
 
@@ -13,13 +14,14 @@ from functools import lru_cache
 from itertools import islice, repeat
 from typing import BinaryIO
 
+from vidstore.codec.carrier import read_carrier, render_carrier
 from vidstore.codec.grid import Image, read, render
 from vidstore.domain.capacity import frame_bytes, payload_per_frame
 from vidstore.domain.chunking import FixedSizeChunker, chunk_count
 from vidstore.domain.errors import FecError, FrameError, InvalidParameterError, StreamError
 from vidstore.domain.fec import ReedSolomonCorrector
 from vidstore.domain.header import Message, MessageType, pack, payload_capacity, unpack
-from vidstore.domain.profiles import Profile
+from vidstore.domain.profiles import DEFAULT_STRENGTH, Profile, check_strength
 from vidstore.domain.records import (
     BOOT_RECORD_SIZE,
     BootRecord,
@@ -56,16 +58,34 @@ def _layout(profile: Profile) -> _Layout:
     return _Layout(corrector, message_size, corrector.encoded_size(message_size))
 
 
-def render_message(message: Message, profile: Profile) -> Image:
-    """Draw one message (header + parity) into an image."""
+def _encode_message(message: Message, profile: Profile) -> bytes:
     layout = _layout(profile)
-    return render(layout.corrector.encode(pack(message, layout.message_size)), profile)
+    return layout.corrector.encode(pack(message, layout.message_size))
+
+
+def _draw(encoded: bytes, profile: Profile, background: Image | None, strength: int) -> Image:
+    if profile.carrier:
+        if background is None:
+            raise InvalidParameterError("a carrier profile needs a carrier film frame")
+        return render_carrier(encoded, profile, background, strength)
+    return render(encoded, profile)
+
+
+def render_message(
+    message: Message,
+    profile: Profile,
+    background: Image | None = None,
+    strength: int = DEFAULT_STRENGTH,
+) -> Image:
+    """Draw one message (header + parity) into an image (on ``background`` with a carrier)."""
+    return _draw(_encode_message(message, profile), profile, background, strength)
 
 
 def read_message(image: Image, profile: Profile) -> Message | None:
     """Read one message, or ``None`` if the image is damaged or not a vidstore message."""
     layout = _layout(profile)
-    raw = read(image, profile)[: layout.encoded_size]
+    cells = read_carrier(image, profile) if profile.carrier else read(image, profile)
+    raw = cells[: layout.encoded_size]
     try:
         return unpack(layout.corrector.decode(raw))
     except (FecError, FrameError):
@@ -90,17 +110,53 @@ def _check_boot_fits(width: int, height: int) -> Profile:
 # --- encode --------------------------------------------------------------------------------
 
 
-def encode_frames(source: BinaryIO, info: FileInfo, profile: Profile) -> Iterator[Image]:
+def encode_frames(
+    source: BinaryIO,
+    info: FileInfo,
+    profile: Profile,
+    background: Iterator[Image] | None = None,
+    strength: int = DEFAULT_STRENGTH,
+) -> Iterator[Image]:
     """Images for the whole stream. Checks everything up front, then reads chunk by chunk.
 
-    Repeats are the same array object; treat the images as read-only.
+    ``background`` (film frames) is required exactly when ``profile.carrier`` is set; every
+    META/DATA copy takes the next film frame. Without a carrier, repeats are the same array
+    object; treat the images as read-only.
     """
+    if profile.carrier and background is None:
+        raise InvalidParameterError("a carrier profile needs a carrier film")
+    if background is not None and not profile.carrier:
+        raise InvalidParameterError("a carrier film was given, but the profile has no carrier")
+    check_strength(strength)
     meta = pack_meta(info)
     payload = payload_per_frame(profile)
     fixed = _check_boot_fits(profile.width, profile.height)
     meta_count = chunk_count(len(meta), payload)
     boot = pack_boot(BootRecord(profile, meta_count))
-    return _encode(source, info, profile, fixed, boot, meta, payload)
+    copies = _Copies(profile, background, strength)
+    return _encode(source, info, profile, fixed, boot, meta, payload, copies)
+
+
+class _Copies:
+    """Draws the ``repeat`` copies of one message: identical, or each on the next film frame."""
+
+    def __init__(self, profile: Profile, background: Iterator[Image] | None, strength: int) -> None:
+        self.profile = profile
+        self.background = background
+        self.strength = strength
+
+    def __call__(self, message: Message) -> Iterator[Image]:
+        encoded = _encode_message(message, self.profile)
+        if self.background is None:
+            return repeat(render(encoded, self.profile), self.profile.repeat)
+        return (self._on_film(encoded) for _ in range(self.profile.repeat))
+
+    def _on_film(self, encoded: bytes) -> Image:
+        assert self.background is not None
+        frame = next(self.background, None)
+        if frame is None:
+            raise InvalidParameterError("carrier film ended before the data (it must loop)")
+        return render_carrier(encoded, self.profile, frame, self.strength)
 
 
 def _encode(
@@ -111,13 +167,13 @@ def _encode(
     boot: bytes,
     meta: bytes,
     payload: int,
+    copies: _Copies,
 ) -> Iterator[Image]:
     shown = profile.repeat
     for copy in range(BOOT_COPIES):
         yield from repeat(render_message(Message(MessageType.BOOT, copy, boot), fixed), shown)
     for index, start in enumerate(range(0, len(meta), payload)):
-        message = Message(MessageType.META, index, meta[start : start + payload])
-        yield from repeat(render_message(message, profile), shown)
+        yield from copies(Message(MessageType.META, index, meta[start : start + payload]))
     total = 0
     for chunk in FixedSizeChunker(payload).split(source):
         total += len(chunk.data)
@@ -125,8 +181,7 @@ def _encode(
             raise InvalidParameterError(
                 f"input is larger than the announced size of {info.size} bytes"
             )
-        message = Message(MessageType.DATA, chunk.index, chunk.data)
-        yield from repeat(render_message(message, profile), shown)
+        yield from copies(Message(MessageType.DATA, chunk.index, chunk.data))
     if total != info.size:
         raise InvalidParameterError(
             f"input ended after {total} bytes, but the announced size is {info.size} bytes"

@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from vidstore.domain.errors import InvalidParameterError
@@ -36,16 +38,19 @@ def test_youtube_preset_is_robust_not_dense() -> None:
 )
 def test_limits_are_checked_on_both_sides(field: str, valid: list[int], invalid: list[int]) -> None:
     for value in valid:
-        assert getattr(Profile(**{field: value}), field) == value
+        fields: dict[str, Any] = {field: value}  # typing only: Profile now has a bool field
+        assert getattr(Profile(**fields), field) == value
     for value in invalid:
+        fields = {field: value}
         with pytest.raises(InvalidParameterError):
-            Profile(**{field: value})
+            Profile(**fields)
 
 
 @pytest.mark.parametrize("field", ["width", "height"])
 def test_odd_dimensions_are_rejected(field: str) -> None:
+    fields: dict[str, Any] = {field: 1001}  # typing only: Profile now has a bool field
     with pytest.raises(InvalidParameterError, match="even"):
-        Profile(**{field: 1001})
+        Profile(**fields)
 
 
 def test_error_message_names_the_value_and_the_range() -> None:

@@ -2,7 +2,7 @@
 
 BOOT: fixed 13-byte struct, big-endian, readable without any prior knowledge:
 version u8 | color_bits u8 | cell_size u8 | fps u8 | repeat u8 | nsym u8
-| width u16 | height u16 | meta_frames u16 | reserved u8 (0)
+| width u16 | height u16 | meta_frames u16 | flags u8 (bit 0 = carrier, spec 07)
 META: msgpack map ``{name, size, sha256}`` via msgspec.
 Pure: no codec, video or cli imports. Spec: docs/specs/05-strom.md
 """
@@ -21,6 +21,7 @@ FORMAT_VERSION = 1
 _BOOT = struct.Struct(">BBBBBBHHHB")
 BOOT_RECORD_SIZE = _BOOT.size  # 13
 _META_FRAMES_MAX = 2**16 - 1
+_FLAG_CARRIER = 0b1
 _NAME_BYTES_MAX = 255
 _FORBIDDEN_IN_NAME = ("/", "\\", "\x00")
 _HEX = frozenset("0123456789abcdef")
@@ -63,7 +64,7 @@ def pack_boot(record: BootRecord) -> bytes:
         p.width,
         p.height,
         record.meta_frames,
-        0,
+        _FLAG_CARRIER if p.carrier else 0,
     )
 
 
@@ -71,15 +72,13 @@ def unpack_boot(data: bytes) -> BootRecord:
     """Parse a BOOT record. Raises ``StreamError`` for anything this version cannot read."""
     if len(data) != BOOT_RECORD_SIZE:
         raise StreamError(f"vidstore header must be {BOOT_RECORD_SIZE} bytes, got {len(data)}")
-    version, bits, cell, fps, repeat, nsym, width, height, meta_frames, reserved = _BOOT.unpack(
-        data
-    )
+    version, bits, cell, fps, repeat, nsym, width, height, meta_frames, flags = _BOOT.unpack(data)
     if version != FORMAT_VERSION:
         raise StreamError(
             f"unsupported vidstore format version {version} (this program reads {FORMAT_VERSION})"
         )
-    if reserved != 0:
-        raise StreamError("invalid vidstore header: reserved byte is not 0")
+    if flags & ~_FLAG_CARRIER:
+        raise StreamError(f"invalid vidstore header: unknown flag bits {flags:#04x}")
     if problem := _check_meta_frames(meta_frames):
         raise StreamError(f"invalid vidstore header: {problem}")
     try:
@@ -91,6 +90,7 @@ def unpack_boot(data: bytes) -> BootRecord:
             fps=fps,
             repeat=repeat,
             nsym=nsym,
+            carrier=bool(flags & _FLAG_CARRIER),
         )
     except InvalidParameterError as error:
         raise StreamError(f"invalid vidstore header: {error}") from None

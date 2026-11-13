@@ -25,7 +25,7 @@ def render(data: bytes, profile: Profile) -> Image:
             f"data of {len(data)} bytes does not fit into a frame of {capacity} bytes"
         )
     rows, columns = grid_shape(profile)
-    symbols = _to_symbols(data, rows * columns, profile.color_bits).reshape(rows, columns)
+    symbols = to_symbols(data, rows * columns, profile.color_bits).reshape(rows, columns)
 
     cells = np.empty((rows + 2, columns + 2, 3), dtype=np.uint8)
     ring = (np.indices((rows + 2, columns + 2)).sum(axis=0) % 2) * _WHITE  # (0, 0) black
@@ -55,7 +55,7 @@ def read(image: Image, profile: Profile) -> bytes:
     return np.packbits(bits[: capacity * 8]).tobytes()
 
 
-def _to_symbols(data: bytes, cell_count: int, color_bits: int) -> NDArray[np.uint8]:
+def to_symbols(data: bytes, cell_count: int, color_bits: int) -> NDArray[np.uint8]:
     """Split data into ``color_bits``-wide symbols (MSB first), padded with zeros."""
     bits = np.zeros(cell_count * color_bits, dtype=np.uint8)
     unpacked = np.unpackbits(np.frombuffer(data, dtype=np.uint8))

@@ -92,10 +92,11 @@ def test_unpack_boot_rejects_odd_resolution_and_zero_meta_frames() -> None:
         unpack_boot(zero)
 
 
-def test_unpack_boot_rejects_reserved_byte_and_wrong_length() -> None:
-    reserved = struct.pack(">BBBBBBHHHB", FORMAT_VERSION, 1, 8, 30, 1, 32, 1920, 1080, 1, 1)
-    with pytest.raises(StreamError, match="reserved"):
-        unpack_boot(reserved)
+def test_unpack_boot_rejects_unknown_flags_and_wrong_length() -> None:
+    # Spec 07: the former reserved byte is the flag byte (bit 0 = carrier); other bits invalid
+    flags = struct.pack(">BBBBBBHHHB", FORMAT_VERSION, 1, 8, 30, 1, 32, 1920, 1080, 1, 2)
+    with pytest.raises(StreamError, match="unknown flag"):
+        unpack_boot(flags)
     good = pack_boot(BootRecord(Profile(), 1))
     for data in (good[:-1], good + b"\x00", b""):
         with pytest.raises(StreamError, match="13"):

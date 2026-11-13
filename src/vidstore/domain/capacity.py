@@ -26,10 +26,15 @@ def grid_shape(profile: Profile) -> tuple[int, int]:
     return rows, columns
 
 
+def symbol_count(profile: Profile) -> int:
+    """Symbols per frame: one per inner cell, or one per horizontal cell pair with a carrier."""
+    rows, columns = grid_shape(profile)
+    return rows * (columns // 2 if profile.carrier else columns)
+
+
 def frame_bytes(profile: Profile) -> int:
     """Bytes one frame can carry (before parity and header)."""
-    rows, columns = grid_shape(profile)
-    return rows * columns * profile.color_bits // 8
+    return symbol_count(profile) * profile.color_bits // 8
 
 
 def payload_per_frame(profile: Profile) -> int:

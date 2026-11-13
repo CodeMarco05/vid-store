@@ -29,6 +29,7 @@ class Profile:
     fps: int = 30
     repeat: int = 1  # each logical frame is shown this many times
     nsym: int = 32  # Reed-Solomon parity bytes per block
+    carrier: bool = False  # data drawn as cell pairs on top of a film (spec 07)
 
     def __post_init__(self) -> None:
         _check_range("color bits", self.color_bits, 1, 3)
@@ -40,6 +41,19 @@ class Profile:
         _check_range("fps", self.fps, 1, 60)
         _check_range("repeat", self.repeat, 1, 10)
         _check_range("fec (nsym)", self.nsym, 2, 254)
+        if self.carrier and self.color_bits == 2:
+            raise InvalidParameterError(
+                "gray (2 bits per cell) does not work with a carrier film; use 1 or 3 bits"
+            )
+
+
+STRENGTH_MIN, STRENGTH_MAX = 8, 120
+DEFAULT_STRENGTH = 32
+
+
+def check_strength(strength: int) -> None:
+    """Carrier strength: how far the two cells of a pair differ from the film (spec 07)."""
+    _check_range("strength", strength, STRENGTH_MIN, STRENGTH_MAX)
 
 
 DEFAULT_PRESET = "bw-hd"
@@ -62,6 +76,7 @@ def resolve_profile(
     fps: int | None = None,
     repeat: int | None = None,
     nsym: int | None = None,
+    carrier: bool | None = None,
 ) -> Profile:
     """Preset plus overrides; every given override replaces the preset's value."""
     try:
@@ -69,16 +84,21 @@ def resolve_profile(
     except KeyError:
         known = ", ".join(PRESETS)
         raise InvalidParameterError(f"unknown preset '{preset}', choose one of: {known}") from None
-    overrides = {
-        "color_bits": color_bits,
-        "cell_size": cell_size,
-        "width": width,
-        "height": height,
-        "fps": fps,
-        "repeat": repeat,
-        "nsym": nsym,
-    }
-    return replace(base, **{k: v for k, v in overrides.items() if v is not None})
+    return replace(
+        base,
+        color_bits=_given(color_bits, base.color_bits),
+        cell_size=_given(cell_size, base.cell_size),
+        width=_given(width, base.width),
+        height=_given(height, base.height),
+        fps=_given(fps, base.fps),
+        repeat=_given(repeat, base.repeat),
+        nsym=_given(nsym, base.nsym),
+        carrier=_given(carrier, base.carrier),
+    )
+
+
+def _given[T](value: T | None, default: T) -> T:
+    return default if value is None else value
 
 
 def parse_resolution(text: str) -> tuple[int, int]:
