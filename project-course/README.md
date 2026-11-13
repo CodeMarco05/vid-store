@@ -1,0 +1,17 @@
+# project-course
+
+Our running record of what happened in this project: what we asked the AI, what came back, what we decided. This is the raw material for `docs/tagebuch.md` (graded diary) and the AI reflection (Teil 2).
+
+## Rules
+- **One entry per addition/step**, written right after it, never retroactively polished. File: `entries/NNN-<kurzname>.md` (copy `entries/_template.md`).
+- Add a line to the index below for every entry.
+- Record prompts (shortened is fine, but the real intent), model, mode, outcome, and our decision incl. why.
+- Note rejected/adjusted agent proposals and agent mistakes explicitly – they count positively.
+- Commit hash/MR link is filled in after the user commits (we do not commit until told).
+- Author per entry. Reflection notes about limits/risks of our own project go in the "Reflection" field.
+- Important entries get distilled into `docs/tagebuch.md`; architecture decisions into `docs/architektur.md`.
+
+## Index
+| Nr | Date | Title | Author | Commit |
+|---|---|---|---|---|
+| 001 | 2026-11-13 | Project setup: agent files, docs skeleton, project-course | Marco (with Claude) | – |
