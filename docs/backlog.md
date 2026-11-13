@@ -1,21 +1,66 @@
-# Backlog – <Projektname>
+# Backlog – vidstore
 
 Reihenfolge = Entscheidung des Teams (oben zuerst). Jede Story vertikal geschnitten, mit 2–3 testbaren Akzeptanzkriterien.
-Sobald eine Spec existiert, leben die Kriterien dort; hier bleibt Story + Link.
+Sobald eine Spec existiert, leben die Kriterien dort; hier bleibt Story + Link. Stand: 2026-11-13. Haken = umgesetzt und durch Tests belegt.
 
 ## Story 0 – Walking Skeleton
 Als Team will ich die dünnste Scheibe durch alle Komponenten, die mit einem Befehl baut, testet und startet, damit wir von Tag 1 lauffähig sind.
-- [ ] Build/Test/Start mit einem Befehl, im README dokumentiert
-- [ ] Ein Test grün (Seite → Web → DB → Anzeige)
-- [ ] Pipeline grün (falls CI)
+- [x] Build/Test/Start mit einem Befehl, im README dokumentiert (`just check`, `uv run vidstore hello`)
+- [ ] Datei → mp4 → Datei für eine winzige Datei (S/W, ohne Fehlerkorrektur) über CLI `encode`/`decode`, byte-identisch
+- [ ] Pipeline grün (`.gitlab-ci.yml` ruft `just check` auf)
 
-## Story 1 – <Titel>
-Als <Rolle> will ich <Funktion>, damit <Nutzen>.
-- Spec: `docs/specs/01-<kurzname>.md` (noch nicht angelegt)
+## Story 1 – Chunking und Frame-Nachricht
+Als Entwickler:in der Pipeline will ich eine Datei in gleich große Stücke zerlegen und jedes Stück mit Header und Prüfsumme in einen Block fester Größe verpacken (und zurück), damit Beschädigungen erkannt werden.
+- Spec: [`01-chunking-und-framing.md`](specs/01-chunking-und-framing.md) (Entwurf, Freigabe ausstehend)
+- Status: umgesetzt in `domain/chunking.py`, `domain/header.py`; noch nicht in CLI/Codec eingebunden.
 
-<!-- weitere Stories -->
+## Story 2 – Fehlerkorrektur (Reed-Solomon)
+Als Nutzer will ich, dass kleine Bildfehler korrigiert und zu große Schäden laut gemeldet werden, damit ich nie unbemerkt falsche Daten bekomme.
+- Spec: [`02-fehlerkorrektur.md`](specs/02-fehlerkorrektur.md) (Entwurf, Freigabe ausstehend)
+- Status: umgesetzt in `domain/fec.py` (verschränkte RS-Blöcke, austauschbar über `ErrorCorrector`); noch nicht in CLI/Codec eingebunden.
 
-## ─── MVP-Linie (alles darüber bis Woche 8 fertig) ───
+## Story 3 – Raster (Codec): Bytes ↔ Pixelzellen
+Als Nutzer will ich, dass ein Block als Raster großer Zellen in ein Bild geschrieben und wieder gelesen wird, damit die Daten ein Videobild tragen.
+- [ ] Round trip Block → Bild → Block für 1 Bit/Zelle (S/W), Zelle teilt Auflösung nicht
+- [ ] Schwellenwert in der Zellmitte; leeres weißes/schwarzes Bild wird nie als Nachricht gelesen
+- [ ] Kapazität (Bytes je Bild) wird berechnet und ist getestet (Randfälle)
+- Spec: noch nicht angelegt
 
-## Nur wenn Zeit bleibt
-- <…>
+## Story 4 – Streaming und sichere Ausgabe
+Als Nutzer will ich sehr große Dateien verarbeiten, ohne dass Speicher oder halbe Ausgaben zum Problem werden.
+- [ ] Eingabe wird blockweise gelesen, ein Frame nach dem anderen (Test auf beschränkten Speicher)
+- [ ] Ausgabe über `.part` und atomares Umbenennen; Ausgabe nie = Eingabe, auch mit `--force`
+- Spec: noch nicht angelegt
+
+## Story 5 – Presets und Optionen
+Als Nutzer will ich Farbtiefe, Zellgröße, Auflösung, fps, Wiederholung und Fehlerkorrektur wählen oder ein Preset nehmen, damit ich Datenrate gegen Robustheit abwägen kann.
+- [ ] Presets `bw-hd` (Standard), `bw-4k`, `color-hd`, `youtube`; Optionen überschreiben das Preset
+- [ ] Ungültige Werte (Grenzwerte beidseitig) werden mit klarer Meldung abgelehnt; `info` zeigt Größe/Dauer vorab
+- Spec: noch nicht angelegt
+
+## Story 6 – `youtube`-Preset und Robustheitstest
+Als Nutzer will ich ein Preset, das eine Plattform-Neukodierung übersteht.
+- [ ] Test mit ffmpeg-Neukodierung (CRF ~40) dekodiert byte-identisch (`slow`)
+- [ ] Bewusst schwaches Preset scheitert mit klarer Meldung
+- [ ] Manuelle Abnahme mit echtem Upload (Woche 8 / Demo)
+
+## Story 7 – `verify`, `info`, Fortschritt, Fehlermeldungen
+Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
+- [ ] `verify DATEI VIDEO` vergleicht ohne Ausgabedatei
+- [ ] Fehlende Eingabe, vorhandene Ausgabe ohne `--force`, kein vidstore-Video: eigene Meldung und Exit 1
+
+## ─── MVP-Linie (alles darüber bis Woche 8 fertig, darunter nur wenn Zeit bleibt) ───
+
+## Story 8 – Rückskalierung
+- [ ] Decoder skaliert übliche Plattformgrößen (1080p → 720p/480p) zurück (Test mit ffmpeg)
+- [ ] Später: Zuschnitt erkennen, gedroppte Frames reparieren
+
+## Story 9 – Binary und README
+- [ ] `just build` erzeugt ein einzelnes Programm (PyInstaller); `just test-binary` testet es
+
+## Story 10 – Trägerfilm (`--carrier`)
+- [ ] Ergebnis sieht wie der Film aus, Datei trotzdem vollständig rückholbar, Decoder braucht den Film nicht
+- [ ] Ausgabe nie der Film oder die Eingabe
+
+## Story 11 – Optionale Beschleunigung
+- [ ] Frames parallel rendern, abgebrochene Encodes fortsetzen

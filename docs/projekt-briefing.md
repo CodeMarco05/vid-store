@@ -86,23 +86,14 @@ Python 3.13 + uv · Typer (CLI) · numpy · PyAV (`av`, ffmpeg im Wheel) · reed
 Neue Abhängigkeiten nur nach Diskussion; jede prüfen (existiert, nötig, aktuell, Lizenz). **Lizenz:** PyAV bündelt ffmpeg/x264 (GPL-Anteile möglich) → vor Weitergabe des Binaries klären (Fallback: LGPL-Encoder).
 Der Stack ist eine Teamentscheidung (Entscheidungsprotokoll in `docs/architektur.md`); hier steht nur, was funktioniert hat.
 
-## 8. Vorgeschlagene Story-Reihenfolge (Team entscheidet; vertikal, je 2–3 Akzeptanzkriterien, Spec vor Code)
-0. **Walking Skeleton:** winzige Datei → mp4 → zurück, S/W, ohne FEC; `just check` grün; CI.
-1. Header, CRC, Frame-Index; Beschädigung wird erkannt; sha256/Größe im Header.
-2. Streaming (konstanter Speicher, `.part` + atomares Umbenennen).
-3. Presets und Optionen mit Validierung; `info` zeigt Größe/Dauer vorab.
-4. Reed-Solomon (Verschränkung, `--fec`).
-5. `youtube`-Preset + Robustheitstest (ffmpeg-Neukodierung CRF ~40, Skalierung); bewusst schwaches Preset muss scheitern.
-6. `verify`, `info`, Fortschritt, gute Fehlermeldungen.
-— MVP-Linie —
-7. Rückskalierung (720p/480p); später Zuschnitt, gedroppte Frames.
-8. Binary + README.
-9. Optional: paralleles Rendern, Fortsetzen.
-10. Trägerfilm-Modus (`--carrier`).
+## 8. Story-Reihenfolge (maßgeblich: `docs/backlog.md`; Team entscheidet)
+0 Walking Skeleton · 1 Chunking + Frame-Nachricht (Spec 01, umgesetzt) · 2 Fehlerkorrektur Reed-Solomon (Spec 02, umgesetzt) · 3 Raster/Codec · 4 Streaming + sichere Ausgabe · 5 Presets/Optionen · 6 `youtube`-Preset + Robustheitstest · 7 `verify`/`info`/Fehlermeldungen — **MVP-Linie** — 8 Rückskalierung · 9 Binary · 10 Trägerfilm · 11 Beschleunigung.
+Stand 2026-11-13: Chunking, Frame-Header und Fehlerkorrektur sind als eigenständige, austauschbare `domain`-Module implementiert und getestet (siehe `docs/architektur.md`, Abschnitt Datenformat und Fehlerkorrektur).
 
 ## 9. Offene Entscheidungen (vor Steckbrief klären)
 1. **Persistente Daten (Kurskriterium 1).** Anlauf 1 hatte bewusst keine Datenbank ("zustandslos") und wollte das mit dem Dozenten klären; ob das mit zum Neustart-Feedback gehört, ist **nicht bekannt**. Marco fragen / Feedback nachlesen. Optionen, die das Team entscheiden muss: (a) Abweichung mit Dozent abstimmen; (b) echten Persistenzteil ergänzen, z. B. SQLite-Bibliothek für Jobs/Presets/Messreihen ("Experiment-Log": Profil → gemessene Kapazität/Überlebensrate bei CRF X); (c) anderes Projekt. Der Agent hatte in Anlauf 1 SQLite für Presets/Job-Historie vorgeschlagen, das Team lehnte ab. Nicht eigenmächtig entscheiden.
-2. Zielplattform-Preset: 1080p30 oder 720p?
+2. Zielplattform-Preset: 1080p30 oder 720p? (Fehlerkorrektur-Standard `nsym` 32/`youtube` 64 ist Vorschlag.)
+   *Entschieden 2026-11-13 (Agent, Team bestätigt noch):* Fehlerkorrektur = Reed-Solomon mit `reedsolo`, verschränkt (Spec 02).
 3. Teamnamen und Stand-Datum für Steckbrief (Marco Brandt, Carlo Derouaux).
 4. Abstimmung der Idee mit dem Dozenten (Woche 4).
 

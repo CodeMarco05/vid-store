@@ -1,6 +1,6 @@
-# Projekttagebuch – <Projektname>
+# Projekttagebuch – vidstore
 
-**Team:** <Name 1>, <Name 2>
+**Team:** Marco Brandt, Carlo Derouaux
 
 Regeln: 2–3 Einträge pro Woche, laufend geschrieben, nie nachträglich geglättet. Jeder Eintrag nennt den Autor.
 Architekturentscheidungen stehen zusätzlich im Entscheidungsprotokoll (`docs/architektur.md`).
@@ -18,3 +18,27 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 ---
 
 ## Woche 4
+
+### 2026-11-13 – Chunking und Frame-Nachricht
+- **Autor:** Marco Brandt
+- **Story / Commit / MR:** Story 1, Spec 01; Commit siehe Git-Verlauf ("feat(domain): Chunking und Frame-Nachricht")
+- **An den Agenten gegeben:** Auftrag "Chunking und Kodierung der Eingabe in speicherbare Binärdaten, eigenständig und austauschbar". Kontext: Briefing und Architektur; Modus Agent, Claude Sonnet 5.5. Ausführlich: `project-course/entries/006-chunking-und-framing.md`.
+- **Ergebnis:** Spec-Entwurf, 50 Tests, `chunking.py` (Protokoll `Chunker`), `header.py` (14-Byte-Header, CRC32, Sync-Byte). Alles grün. Mutationsprobe mit gezielt eingebauten Fehlern: Tests schlagen an.
+- **Entscheidung:** übernommen, **aber** Code vor Freigabe der Spec entstanden (Abweichung vom Prozess, offen vermerkt). Fehler des Agenten: Die erste Mutationsprobe lief wegen `sed -i`-Syntax auf macOS gar nicht und sah wie "Tests fangen nichts" aus; bemerkt an der Fehlerausgabe, mit Python-Skript wiederholt.
+- **Nächstes Mal:** Spec vor Code freigeben lassen; bei einer Mutationsprobe zuerst prüfen, dass die Änderung angewendet wurde.
+
+### 2026-11-13 – Fehlerkorrektur: Entscheidung und Spec
+- **Autor:** Marco Brandt
+- **Story / Commit / MR:** Story 2, Spec 02; Commit "docs: Spec 02 Fehlerkorrektur entwerfen"
+- **An den Agenten gegeben:** "Fehlerkorrektur einbauen, du darfst wählen, melde zuerst zurück". Modus Agent, Claude Sonnet 5.5. Siehe `project-course/entries/007-fehlerkorrektur-entscheidung.md`.
+- **Ergebnis:** Agent wählt Reed-Solomon (`reedsolo`, verschränkt) und verwirft Hamming, BCH, LDPC, reine Wiederholung, Fountain-Codes, Eigenbau; kurze Prüfung der Bibliothek (16 Fehler korrigiert, 17 scheitern laut).
+- **Entscheidung:** als Entwurf übernommen; Team bestätigt noch. Es ist bisher **keine** Entscheidung gegen den Agenten (wird hier ehrlich nicht behauptet).
+- **Nächstes Mal:** Alternativen im Team gegenlesen, mindestens einen Parameter (z. B. `nsym`, CRC-Umfang) bewusst anders entscheiden, wenn es dafür einen Grund gibt.
+
+### 2026-11-13 – Fehlerkorrektur: Umsetzung
+- **Autor:** Carlo Derouaux
+- **Story / Commit / MR:** Story 2, Spec 02; Commit "feat(domain): Fehlerkorrektur mit Reed-Solomon"
+- **An den Agenten gegeben:** "Code für die Fehlerkorrektur implementieren und mit Tests abdecken, iterieren oder melden". Modus Agent, Claude Sonnet 5.5. Siehe `project-course/entries/008-fehlerkorrektur-umsetzung.md`.
+- **Ergebnis:** `fec.py` (`ErrorCorrector`, `ReedSolomonCorrector`), 44 Tests, gesamt 102 grün. Sieben eingebaute Fehler wurden alle von Tests gefunden.
+- **Entscheidung:** übernommen. Gemerkt durch: Tests zuerst rot (Modul fehlte), dann grün; Mutationsprobe. Grenze: Schaden wird nur durch Byte-Flips simuliert, nicht durch echte Videokompression (Story 6).
+- **Nächstes Mal:** Laufzeit bei großen Frames messen, sobald der Codec da ist.

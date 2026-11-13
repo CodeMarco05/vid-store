@@ -14,3 +14,5 @@ Short on purpose. Details: `AGENTS.md`, `docs/architektur.md`.
 Acceptance criteria proven by tests · lint+tests green with one command · both members can explain the code · rejected proposals noted · docs still correct.
 
 Build/test/check command: TBD.
+
+Bei jedem Schritt: Spec zuerst, Tests vor Code, `just check` grün, Docs-Checkliste aus `AGENTS.md` ("Ablauf pro Schritt") abarbeiten.

@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, von Carlo Derouaux mit Agent (Claude) erstellt; vom Team zu bestätigen. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert in `domain/`: `chunking.py`, `header.py`, `fec.py`, `errors.py`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
 
@@ -64,7 +64,7 @@ tests/     domain/ codec/ video/ cli/        (spiegelt src)
 | Pixelarbeit | **numpy** | vektorisiertes Bit-Packen, Raster rendern, Zellmitten abtasten, Skalieren | reine Python-Schleifen (zu langsam) |
 | Video ein/aus | **PyAV** (`av`) mit gebündelten **ffmpeg**-Bibliotheken | kein externes ffmpeg nötig, Frames im Speicher streamen, Binary bleibt eigenständig | `ffmpeg` als Subprozess mit Pipes |
 | Videocodec | **H.264** (`libx264`), CRF 18, `yuv420p`, konstante fps | von Plattformen akzeptiert, breit unterstützt | VP9/AV1 (langsamer, weniger Werkzeuge) |
-| Fehlerkorrektur | **reedsolo** | ausgereifte Reed-Solomon-Implementierung | Eigenbau |
+| Fehlerkorrektur | **Reed-Solomon (GF(2⁸))** mit **reedsolo** (Public Domain), Blöcke ≤ 255 Byte, verschränkt | korrigiert Byte-Bursts, wie sie Videokompression erzeugt; ausgereifte Bibliothek; passt zur Byte-Schnittstelle | Hamming, BCH, LDPC, reine Wiederholung, Fountain-Codes, Eigenbau (siehe Entscheidungsprotokoll) |
 | Header-Serialisierung | **msgspec** (msgpack, typisierte Structs) + stdlib `struct`/`zlib.crc32` | kompakt, schnell, validiert; fester Frame-Header ohne Abhängigkeit | JSON, pickle |
 | Hash | stdlib `hashlib` (sha256) | reicht | – |
 | Tests | **pytest**, **Hypothesis** (Property-Tests für Round-Trips), **pytest-cov** | Tests als Spezifikation, Randfälle automatisch finden | unittest |
@@ -89,6 +89,21 @@ Regeln: eine passende Bibliothek je Aufgabe, nichts ohne Grund hinzufügen. Jede
 
 Langsame Tests (echtes Video, Kompression) tragen die pytest-Marke `slow`.
 
+## Datenformat und Fehlerkorrektur (implementiert, `domain/`)
+
+Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32) → Reed-Solomon → Raster.** Decode umgekehrt. Jede Stufe ist ein eigenständiges, austauschbares Modul ohne Kenntnis der anderen:
+
+| Modul | Aufgabe | Austauschbar über | Spec |
+|---|---|---|---|
+| `chunking.py` | Stream in gleich große Chunks zerlegen und prüfend zusammensetzen (lazy, konstanter Speicher) | Protokoll `Chunker` (`FixedSizeChunker`) | `docs/specs/01-chunking-und-framing.md` |
+| `header.py` | Block fester Größe: `Sync 0xA5 · Typ · Index u32 · Länge u32 · CRC32 · Nutzdaten · 0x00-Auffüllung` (14 Byte Header, Big-Endian) | Funktionen `pack`/`unpack` (nur `Message`) | Spec 01 |
+| `fec.py` | Reed-Solomon, `nsym` Paritätsbytes je Block (Standard 32 → korrigiert 16 Byte/Block), Blöcke gleichmäßig verteilt und byteweise **verschränkt**; ein Burst von `n·nsym/2` Byte wird korrigiert | Protokoll `ErrorCorrector` (`ReedSolomonCorrector`) | `docs/specs/02-fehlerkorrektur.md` |
+| `errors.py` | `VidstoreError` mit `InvalidParameterError`, `ChunkSequenceError`, `FrameError`, `FecError` | – | – |
+
+**Mehrstufiger Schutz gegen falsche Daten:** Reed-Solomon repariert oder scheitert laut (`FecError`); in seltenen Fällen kann es über dem Limit fehlkorrigieren, das fängt die CRC32 der Nachricht ab; ein leeres/weißes Bild fängt das Sync-Byte ab; am Ende prüft die Pipeline sha256 der ganzen Datei. Test `test_heavy_random_damage_never_yields_a_wrong_message` sichert die Kette ab.
+
+**Größenableitung:** Der Codec liefert die Bytes je Bild `frame_bytes`; der Aufrufer rechnet `message_capacity = max_data_size(frame_bytes)` (Fehlerkorrektur), `chunk_size = payload_capacity(message_capacity)` (Header) und füllt Restbytes im Bild mit 0x00.
+
 ## Querschnitt
 
 - **Fehlerbehandlung:** erwartbare Fehler sind eigene Klassen (`VidstoreError` + Unterklassen) in `domain/errors.py`; nur `cli` übersetzt sie in Meldung + Exit 1, kein Stacktrace. Kein leeres `except`.
@@ -100,6 +115,7 @@ Langsame Tests (echtes Video, Kompression) tragen die pytest-Marke `slow`.
 
 ## Offene Punkte
 - **Persistente Daten** (Kurskriterium 1): die Architektur hat bislang keine Datenhaltung. Entscheidung offen (Dozent abstimmen / Persistenzteil ergänzen, siehe `docs/projekt-briefing.md` §9). Falls ein Persistenzteil kommt, entsteht eine eigene Schicht `repository/` (SQLite, parametrisierte Abfragen) mit ADR.
+- **Fehlerkorrektur-Parameter:** Standardwerte `nsym` 32 / `youtube` 64 sind Vorschlag, endgültig bei der Preset-Story; Messung mit echter Plattformkompression steht aus (Story 6). Löschdecodierung (Erasures) und Korrektur über mehrere Frames (gedroppte Frames) sind bewusst später.
 - **Lizenz:** PyAV bündelt ffmpeg/x264 (GPL-Anteile möglich); vor Weitergabe eines Binaries klären.
 - Konkrete Versionen der Pakete beim Anlegen von `pyproject.toml` prüfen.
 
@@ -117,6 +133,11 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Sync-Byte im Frame-Header | ein leeres Bild wäre sonst per Reed-Solomon/CRC ein gültiger Frame | CRC allein |
 | 2026-11-13 | Ausgabeschutz auch mit `--force` | vertauschte Argumente haben im ersten Anlauf Daten zerstört | `--force` nur gegen vorhandene Ausgabe prüfen |
 | 2026-11-13 | OpenCV nur falls PyAV-Skalierung + numpy nicht reichen | schwere Abhängigkeit | OpenCV von Anfang an |
+| 2026-11-13 | Fehlerkorrektur: Reed-Solomon über GF(2⁸) mit `reedsolo`, `nsym` je Block einstellbar (2–254) | Videokompression erzeugt Byte-Bursts, RS korrigiert genau das; geprüft: `nsym=32` korrigiert 16 Byte, 17 scheitern laut; Public Domain | Hamming (nur 1 Bit je Block), BCH (kaum Python-Bibliotheken), LDPC/Turbo (stark, aber kein kleines geprüftes Paket, schwer zu testen), reine Wiederholung (gibt es schon als `repeat`, korrigiert nicht im Bild), Fountain-Codes über Frames (später), Eigenbau der RS-Mathematik |
+| 2026-11-13 | Verschränkung (Interleaving) und gleichmäßig verteilte Blockgrößen | Ein zusammenhängender Schaden (Kompressionsblock) trifft viele Blöcke wenig statt einen ganz; Test mit Burst über `n·nsym/2` Byte | Blöcke hintereinander (ein Burst zerstört einen Block) |
+| 2026-11-13 | Reihenfolge Chunk → Nachricht (CRC) → Reed-Solomon → Raster; CRC nur über Nutzdaten | RS schützt auch den Header; CRC fängt seltene Fehlkorrekturen, Sync-Byte leere Bilder | CRC über Header + Nutzdaten (robuster, später prüfbar); RS vor dem Header |
+| 2026-11-13 | Chunking, Nachricht und Fehlerkorrektur als drei unabhängige Module hinter Protokollen (`Chunker`, `ErrorCorrector`) | austauschbar und einzeln testbar; kein Modul kennt ein anderes | ein gemeinsamer Codec-Block |
+| 2026-11-13 | Fester 14-Byte-Header, Big-Endian, Index u32 | einfach, ausreichend (4 Mrd. Frames), keine Zusatzbibliothek | msgspec für jeden Frame (zu groß/langsam) |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

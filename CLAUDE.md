@@ -38,12 +38,43 @@ After **each addition/step**, write an entry in `project-course/entries/NNN-<kur
 Also propose a draft for `docs/tagebuch.md` (the human author writes/approves it under their own name) and, for architecture decisions, a row in the decision log in `docs/architektur.md`.
 The diary needs: 2–3 entries/week, author per entry, commit reference, at least one decision deliberately against an agent proposal, concrete reflection on limits of our own project. Point these out when relevant.
 
+## Ablauf pro Schritt und Update-Checkliste (verbindlich)
+Jeder Arbeitsschritt (neue Funktion, Entscheidung, Setup) läuft so ab und endet mit der Checkliste. Nichts davon ist optional.
+
+**Ablauf**
+1. **Klären:** Ziel, Autor:in des Schritts (Marco oder Carlo) und offene Entscheidungen klären. Fehlende Detailentscheidungen in Docs selbst treffen und kennzeichnen ("vom Agenten getroffen, Team bestätigt noch"); echte Teamentscheidungen (z. B. Idee, Persistenz) nicht eigenmächtig fällen, sondern zurückmelden.
+2. **Spec zuerst:** `docs/specs/<Nr>-<kurzname>.md` entwerfen (Format: `docs/specs/_template.md`). Ohne Freigabe beider Mitglieder (Namen + Datum) bleibt sie "Entwurf"; wird trotzdem auf Wunsch implementiert, das offen in Spec, Backlog und Log vermerken.
+3. **Tests vor Code:** aus der Spec ableiten (Grenzwerte beidseitig, leere/ungültige Eingaben, erwartete Fehler, Property-Tests), rot sehen, dann implementieren. Nie Tests anpassen, um grün zu werden.
+4. **Implementieren:** klein, eigenständig, austauschbar (Protokoll statt feste Kopplung), Schichtregeln einhalten.
+5. **Prüfen:** `just check` (Lint, mypy strict, import-linter, Tests) muss grün sein. **Mutationsprobe:** mindestens 3–5 Fehler gezielt einbauen und bestätigen, dass die Tests sie finden; erst prüfen, dass die Änderung wirklich angewendet wurde (auf macOS kein `sed -i` ohne `''`; besser kleines Python-Skript), danach Original wiederherstellen.
+6. **Docs aktualisieren (Checkliste unten), dann zurückmelden:** was gebaut, was entschieden, was offen, welche Fehler des Agenten.
+7. **Committen nur auf Ansage** (siehe Git-Regeln).
+
+**Update-Checkliste (bei jedem Schritt prüfen, nur Zutreffendes ändern)**
+- [ ] `docs/specs/<Nr>-*.md`: Status (Entwurf/umgesetzt/freigegeben), Entscheidungen, Änderungen nach Freigabe
+- [ ] `docs/backlog.md`: Story-Haken, Status, Links; Reihenfolge nur nach Teamentscheidung
+- [ ] `docs/architektur.md`: Skizze, Schichten/Module, Stack-Tabelle, Befehle, **Entscheidungsprotokoll** (auch abgelehnte Agent-Vorschläge und Alternativen)
+- [ ] `docs/steckbrief.md`: Kriterien-Check, Scope, Risiken, **Änderungsprotokoll**
+- [ ] `docs/tagebuch.md`: Eintrag (Autor, Story/Commit, an Agent gegeben, Ergebnis, Entscheidung übernommen/angepasst/abgelehnt + wie bemerkt); 2–3 Einträge pro Woche; Commit-Hash nach dem Commit nachtragen, nie rückwirkend glätten
+- [ ] `project-course/entries/NNN-*.md` + Index in `project-course/README.md` (Prompt, Kontext, Ergebnis, Entscheidung, Agentenfehler, Reflexion, geänderte Dateien)
+- [ ] `docs/projekt-briefing.md`: nur wenn sich Konzept, Struktur, Story-Reihenfolge oder offene Entscheidungen ändern
+- [ ] `README.md`: nur bei geänderten Befehlen, Voraussetzungen oder Status
+- [ ] `AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`: nur bei neuen Regeln, Befehlen oder Lehren (kurz halten, keine Widersprüche)
+- [ ] `justfile` / `.gitlab-ci.yml` / `pyproject.toml`: bei neuen Befehlen/Abhängigkeiten; Abhängigkeiten vorher prüfen (existiert, nötig, aktuell, Lizenz)
+- [ ] Offene Punkte in `CLAUDE.md` pflegen (erledigte streichen, neue ergänzen)
+Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und mindestens eine bewusste Entscheidung des Teams gegen einen Agent-Vorschlag sichtbar machen, sobald es sie gibt (nichts erfinden).
+
+**Autorenschaft:** Vor jedem Schritt wissen, für wen er ist; Einträge in Log/Tagebuch tragen diese Person als Autor:in. Commits laufen unter dem Namen der jeweiligen Person, die andere (und das Modell) als `Co-Authored-By`. Zugangsdaten und Identitäten für Commits/Push stehen nur in der lokalen, ignorierten Datei `authors.local.md`; nie in Dateien, Logs, Commit-Texten, Git-Config oder Remote-URLs schreiben.
+
+**Git-Praxis:** Dateien gezielt per Pfad stagen (kein `git add -A`), vor jedem Commit `git status` prüfen; mehrere kleine, thematisch saubere Commits, Reihenfolge nach Autor:in; Arbeitsbranch `dev`, Merge nach `main` macht das Team. Nach jedem Push prüfen, dass keine Tokens in `.git/config` stehen.
+
 ## Git rules
 - **Do not commit, push or stage unless the user explicitly says so.** (The user will say when.)
 - When committing: each person commits under their own name; mark the partner with `Co-authored-by:` when working on one machine. Follow the agreed message convention (imperative, `type: description`).
 - Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
+- Specs 01 (chunking/framing) and 02 (error correction) are implemented but still unapproved by both members.
 - Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.
 - Submission deadline for week 5: check Moodle.
