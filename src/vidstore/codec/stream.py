@@ -4,6 +4,7 @@
 Each image = grid(fec(header message)). BOOT images use a fixed layout (1 bit, cell 16,
 nsym 32) so the decoder can read the settings without knowing them.
 With a carrier (spec 07) META/DATA images are drawn on film frames, one per copy.
+Videos delivered at another size are found and scaled back (spec 08).
 No video: images are numpy arrays. Spec: docs/specs/05-strom.md
 """
 
@@ -16,6 +17,7 @@ from typing import BinaryIO
 
 from vidstore.codec.carrier import read_carrier, render_carrier
 from vidstore.codec.grid import Image, read, render
+from vidstore.codec.rescale import RESCALE_SEARCH_FRAMES, candidate_sizes, resize_bilinear
 from vidstore.domain.capacity import frame_bytes, payload_per_frame
 from vidstore.domain.chunking import FixedSizeChunker, chunk_count
 from vidstore.domain.errors import FecError, FrameError, InvalidParameterError, StreamError
@@ -198,14 +200,8 @@ def decode_frames(images: Iterable[Image], sink: BinaryIO) -> FileInfo:
     Bytes already written to ``sink`` are then invalid; the caller discards them.
     """
     frames = iter(images)
-    boot, shape = _find_boot(frames)
-    profile = boot.profile
-    if shape != (profile.height, profile.width, 3):
-        raise StreamError(
-            f"header says {profile.width}x{profile.height}, but the frames are "
-            f"{shape[1]}x{shape[0]}"
-        )
-    return _Decoder(boot, sink).run(frames)
+    boot, delivered = _find_boot(frames)
+    return _Decoder(boot, sink, delivered).run(frames)
 
 
 @lru_cache(maxsize=4)
@@ -219,17 +215,42 @@ def _boot_profile_for(shape: tuple[int, ...]) -> Profile | None:
 
 
 def _find_boot(frames: Iterator[Image]) -> tuple[BootRecord, tuple[int, ...]]:
-    for image in islice(frames, BOOT_SEARCH_LIMIT):
-        fixed = _boot_profile_for(image.shape)
-        if fixed is None:
+    """Find the BOOT record; return it with the delivered frame shape.
+
+    Each frame is tried at its own size; the first ``RESCALE_SEARCH_FRAMES`` frames also at
+    the standard sizes with the same aspect ratio (the video may have been rescaled).
+    """
+    for position, image in enumerate(islice(frames, BOOT_SEARCH_LIMIT)):
+        if image.ndim != 3 or image.shape[2] != 3:
             continue
-        message = read_message(image, fixed)
-        if message is not None and message.type == MessageType.BOOT:
-            return unpack_boot(message.payload), image.shape
+        height, width = image.shape[0], image.shape[1]
+        own = [(width, height)]
+        sizes = candidate_sizes(width, height) if position < RESCALE_SEARCH_FRAMES else own
+        for size in sizes:
+            boot = _boot_at(image, size)
+            if boot is not None:
+                return boot, image.shape
     raise StreamError(
         f"no vidstore header found in the first {BOOT_SEARCH_LIMIT} frames: "
         "not a vidstore video, or too damaged"
     )
+
+
+def _boot_at(image: Image, size: tuple[int, int]) -> BootRecord | None:
+    """BOOT record if ``image`` scaled to ``size`` holds one that was stored for that size."""
+    width, height = size
+    fixed = _boot_profile_for((height, width, 3))
+    if fixed is None:
+        return None
+    same_size = image.shape[:2] == (height, width)
+    candidate = image if same_size else resize_bilinear(image, width, height)
+    message = read_message(candidate, fixed)
+    if message is None or message.type != MessageType.BOOT:
+        return None
+    boot = unpack_boot(message.payload)
+    if (boot.profile.width, boot.profile.height) != size:
+        return None  # readable by chance at this size, but made for another one
+    return boot
 
 
 def _missing_message(missing: list[int], total: int) -> str:
@@ -241,10 +262,11 @@ def _missing_message(missing: list[int], total: int) -> str:
 class _Decoder:
     """Accepts messages in stream order. Position: META i -> i, DATA j -> meta_count + j."""
 
-    def __init__(self, boot: BootRecord, sink: BinaryIO) -> None:
+    def __init__(self, boot: BootRecord, sink: BinaryIO, delivered: tuple[int, ...]) -> None:
         self.profile = boot.profile
         self.fixed = boot_profile(self.profile.width, self.profile.height)
-        self.shape = (self.profile.height, self.profile.width, 3)
+        self.shape = (self.profile.height, self.profile.width, 3)  # stored (original) size
+        self.delivered = delivered  # size of the frames in this video
         self.payload = payload_per_frame(self.profile)
         self.meta_count = boot.meta_frames
         self.sink = sink
@@ -264,8 +286,10 @@ class _Decoder:
         return self._finish()
 
     def _read(self, image: Image) -> Message | None:
-        if image.shape != self.shape:
-            raise StreamError(f"frame has size {image.shape}, expected {self.shape}")
+        if image.shape != self.delivered:
+            raise StreamError(f"frame has size {image.shape}, expected {self.delivered}")
+        if self.delivered != self.shape:
+            image = resize_bilinear(image, self.profile.width, self.profile.height)
         message = read_message(image, self.profile)
         if message is None and self.profile != self.fixed:
             message = read_message(image, self.fixed)

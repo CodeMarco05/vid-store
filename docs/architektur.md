@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader, Trägerfilm-Quelle), `codec/carrier.py` (Zellpaare) und `cli/transcoder.py` (echte Umwandlung). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader, Trägerfilm-Quelle), `codec/carrier.py` (Zellpaare), `codec/rescale.py` (Auflösungssuche) und `cli/transcoder.py` (echte Umwandlung). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
 
@@ -134,6 +134,12 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - `video/carrier.py` liefert den Film endlos: Cover-Skalierung + mittiger Zuschnitt, Abbildung nach Zeitstempel (exakt mit `Fraction`), Schleife. Jede `repeat`-Kopie liegt auf dem nächsten Filmbild; BOOT bleibt reines S/W.
 - BOOT: Flag-Byte Bit 0 = Träger; die Stärke wird nicht gespeichert (beim Lesen unnötig).
 
+## Rückskalierung (implementiert, `codec/rescale.py`)
+
+- BOOT-Suche: jedes Bild in eigener Größe; die ersten 3 Bilder zusätzlich in Standardgrößen gleichen Seitenverhältnisses (16:9 von 360p bis 4K, vier 4:3-Größen), kleinste zuerst. Angenommen nur, wenn die im BOOT gespeicherte Größe dem Kandidaten entspricht.
+- Danach wird jedes Bild (gleiche ausgelieferte Größe Pflicht) bilinear auf die gespeicherte Größe zurückskaliert; eigene numpy-Skalierung mit Pixelmitten-Ausrichtung, kein OpenCV.
+- Gemessen: `youtube`-mp4, auf 720p bzw. 480p bei CRF 28 neu kodiert, decodiert bitgenau (`slow`). Grenze: Originale außerhalb der Liste (z. B. 480×320) werden verkleinert nicht gefunden.
+
 ## CLI (implementiert, `cli/`)
 
 - `app.py`: Typer-Befehle `encode`, `decode`, `verify`, `info`, `presets`, `--version`; jede Hilfe mit Wertebereichen und Beispiel. Erwartete Fehler (`VidstoreError`) werden zentral in `Error: …` auf stderr und Exit 1 übersetzt; Bedienfehler der CLI-Bibliothek Exit 2.
@@ -189,6 +195,7 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Trägerfilm auf unserem bestehenden Format statt Marcos vollständiger Formatbeschreibung (`VST1`, Typ 0/1/2, gleich große FEC-Blöcke, `veryfast`) | Teamentscheidung (Marco) auf Rückfrage des Agenten: Specs 01–05 bleiben stabil, Schritt bleibt prüfbar; Abweichungen in Spec 07 aufgelistet | Format komplett an die Beschreibung anpassen |
 | 2026-11-13 | Auflösungssuche/Rückskalierung nicht zusammen mit dem Trägerfilm | Teamentscheidung (Marco): eigener kleiner Schritt (Story 8) | beides in einem Schritt |
 | 2026-11-13 | Trägerflag im bisher reservierten BOOT-Byte, Stärke nicht gespeichert, Schachbrett-Rand bleibt | Format bleibt 13 Byte / Version 1; Decoder braucht die Stärke nicht; Rand für spätere Ausrichtung | Feld + Version 2; Stärke wie in der Beschreibung speichern; Film bis zum Rand |
+| 2026-11-13 | Rückskalierung mit eigener bilinearer numpy-Skalierung im `codec`; Kandidaten kleinste zuerst; Suche nur in den ersten 3 Bildern | kein neues Paket, Codec braucht kein Video; 4K zuerst kostete im Test das Vierfache; begrenzte Suche verhindert minutenlanges Skalieren fremder Videos (Lehre Anlauf 1) | PyAV/swscale im Decoder; OpenCV |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

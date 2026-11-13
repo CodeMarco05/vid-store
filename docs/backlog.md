@@ -57,7 +57,8 @@ Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
 ## ─── MVP-Linie (alles darüber bis Woche 8 fertig, darunter nur wenn Zeit bleibt) ───
 
 ## Story 8 – Rückskalierung
-- [ ] Decoder skaliert übliche Plattformgrößen (1080p → 720p/480p) zurück (Test mit ffmpeg)
+- [x] Decoder skaliert übliche Plattformgrößen (1080p → 720p/480p) zurück (Test mit swscale/PyAV und echter Neukodierung auf 720p/480p bei CRF 28, `slow`)
+- Spec: [`08-rueckskalierung.md`](specs/08-rueckskalierung.md) (Entwurf, umgesetzt, Freigabe ausstehend). Grenze: Original muss eine Standardgröße sein; Suche nur in den ersten 3 Bildern.
 - [ ] Später: Zuschnitt erkennen, gedroppte Frames reparieren
 
 ## Story 9 – Binary und README

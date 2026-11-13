@@ -90,3 +90,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** Der Agent fragte zuerst nach, weil die Beschreibung in mehreren Punkten von unserem umgesetzten Format abweicht. Ich habe entschieden: nur den Trägerfilm auf unserem Format bauen, die Auflösungssuche später als eigenen Schritt. Danach `--carrier`/`--strength`, Zellpaare, Film als endlose Quelle; bitgenau über echtes mp4 für 1 und 3 Bit. Sichtprüfung: der Film bleibt erkennbar.
 - **Entscheidung:** angepasst – bewusst **nicht** die ganze mitgegebene Beschreibung umgesetzt (Specs 01–05 bleiben stabil, Schritt bleibt prüfbar); Abweichungen in Spec 07 aufgelistet. Gemerkt durch: Rückfrage des Agenten vor dem Bauen. Mutationsprobe fand drei Testlücken (u. a. gegenläufige Artefakte an Zellkanten).
 - **Nächstes Mal:** mit echtem Film und Plattform-Neukodierung prüfen (Story 6); Schachbrett-Rand im Trägermodus im Team besprechen.
+
+### 2026-11-13 – Rückskalierung beim Decode
+- **Autor:** Carlo Derouaux
+- **Story / Commit / MR:** Story 8, Spec 08; Commit siehe Git-Verlauf. Eintrag: `project-course/entries/016-rueckskalierung.md`
+- **An den Agenten gegeben:** die fehlende Funktion aus dem Vergleich mit der Referenz (Auflösungssuche in den ersten 3 Bildern, bilineares Zurückskalieren). Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** Videos, die eine Plattform verkleinert ausliefert, werden erkannt und zurückskaliert. Echter Test: `youtube`-mp4 auf 720p und 480p bei CRF 28 neu kodiert → bitgenau. Eigene numpy-Skalierung, kein neues Paket.
+- **Entscheidung:** übernommen. Gemerkt durch: Laufzeit der Tests (4K wurde zuerst probiert → Reihenfolge „kleinste zuerst“) und Mutationsprobe (diese Reihenfolge war ungetestet). Grenze: Original muss eine Standardgröße sein.
+- **Nächstes Mal:** Story 6 mit echtem Upload; Laufzeit der Suche bei fremden 4K-Videos messen.
