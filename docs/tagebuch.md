@@ -42,3 +42,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** `fec.py` (`ErrorCorrector`, `ReedSolomonCorrector`), 44 Tests, gesamt 102 grün. Sieben eingebaute Fehler wurden alle von Tests gefunden.
 - **Entscheidung:** übernommen. Gemerkt durch: Tests zuerst rot (Modul fehlte), dann grün; Mutationsprobe. Grenze: Schaden wird nur durch Byte-Flips simuliert, nicht durch echte Videokompression (Story 6).
 - **Nächstes Mal:** Laufzeit bei großen Frames messen, sobald der Codec da ist.
+
+### 2026-11-13 – GitLab-CI: Tests bei jedem Push
+- **Autor:** Marco Brandt
+- **Story / Commit / MR:** Story 0 (Pipeline); Commit siehe Git-Verlauf. Eintrag: `project-course/entries/009-gitlab-ci.md`
+- **An den Agenten gegeben:** "Einen GitLab-Runner implementieren, der bei jedem Push die Tests ausführt" plus Screenshot der Runner-Liste. Modus Agent, Claude Sonnet 5.5.
+- **Ergebnis:** `.gitlab-ci.yml` (Stufen `lint`, `test`, JUnit-Bericht, Docker-Runner mit Tag `build`), Rezept `just test-ci`. Die Befehle wurden in einer sauberen Kopie des letzten Commits mit frisch installiertem `uv`/`just` geprüft (102 Tests grün). Ein Lauf auf dem Server ist noch nicht erfolgt.
+- **Entscheidung:** übernommen; Docker- statt Shell-Runner begründet (siehe Entscheidungsprotokoll). Grenze: Die Server-Prüfung der Datei ging nicht (Token ohne API-Recht), also ist erst der erste Push der Beweis.
+- **Nächstes Mal:** Ersten Pipeline-Lauf auswerten; langsame Tests (ffmpeg) in CI entscheiden.

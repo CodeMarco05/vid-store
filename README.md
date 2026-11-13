@@ -18,6 +18,9 @@ Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md),
 
 `just` ohne Argument listet alle Befehle.
 
+## CI (GitLab)
+`.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Die langsamen Tests (`just test-all`, brauchen ffmpeg) laufen noch nicht in CI.
+
 ## Definition of Done
 Eine Story ist fertig, wenn
 - [ ] alle Akzeptanzkriterien erfüllt und durch Tests belegt sind,

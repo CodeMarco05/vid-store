@@ -1,0 +1,52 @@
+# GitLab CI for vidstore: lint + tests on every push (branches, tags and merge requests).
+# Uses the same just recipes as local development; `just check` = lint + types + arch + test.
+# Runner: instance Docker runner (tag "build"). No tools are needed on the runner host.
+
+workflow:
+  rules:
+    # merge request pipelines are fine, but not twice for the same commit
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages:
+  - lint
+  - test
+
+variables:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PIP_ROOT_USER_ACTION: ignore
+  UV_FROZEN: "1" # never change uv.lock in CI: a mismatch must fail the build
+  UV_LINK_MODE: copy
+  UV_PYTHON_DOWNLOADS: never # use the Python of the image
+  UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
+
+default:
+  image: python:3.13-slim
+  tags: [build]
+  interruptible: true
+  cache:
+    key:
+      files: [uv.lock]
+    paths: [.cache/uv]
+  before_script:
+    - pip install --quiet uv rust-just # rust-just provides the `just` command
+    - uv sync
+
+lint:
+  stage: lint
+  script:
+    - just lint types arch # style/format, strict types, layer rules
+
+test:
+  stage: test
+  script:
+    - just test-ci # fast tests (not slow) with a JUnit report
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths: [report.xml]
+    reports:
+      junit: report.xml

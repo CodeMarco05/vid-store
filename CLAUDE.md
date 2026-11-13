@@ -75,6 +75,7 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 
 ## Open points
 - Specs 01 (chunking/framing) and 02 (error correction) are implemented but still unapproved by both members.
+- First CI pipeline run on the server not yet observed.
 - Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.
 - Submission deadline for week 5: check Moodle.

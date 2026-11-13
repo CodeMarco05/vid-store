@@ -7,7 +7,7 @@ Sobald eine Spec existiert, leben die Kriterien dort; hier bleibt Story + Link. 
 Als Team will ich die dünnste Scheibe durch alle Komponenten, die mit einem Befehl baut, testet und startet, damit wir von Tag 1 lauffähig sind.
 - [x] Build/Test/Start mit einem Befehl, im README dokumentiert (`just check`, `uv run vidstore hello`)
 - [ ] Datei → mp4 → Datei für eine winzige Datei (S/W, ohne Fehlerkorrektur) über CLI `encode`/`decode`, byte-identisch
-- [ ] Pipeline grün (`.gitlab-ci.yml` ruft `just check` auf)
+- [ ] Pipeline grün: `.gitlab-ci.yml` (Stufen `lint`, `test`, JUnit-Bericht) ist angelegt; erster grüner Lauf auf dem Server noch abzuwarten
 
 ## Story 1 – Chunking und Frame-Nachricht
 Als Entwickler:in der Pipeline will ich eine Datei in gleich große Stücke zerlegen und jedes Stück mit Header und Prüfsumme in einen Block fester Größe verpacken (und zurück), damit Beschädigungen erkannt werden.

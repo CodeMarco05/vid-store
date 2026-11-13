@@ -15,6 +15,10 @@ run *ARGS:
 test:
     uv run pytest -m "not slow"
 
+# Fast tests with a JUnit report (used by CI)
+test-ci:
+    uv run pytest -m "not slow" --junitxml=report.xml
+
 # All tests including slow ones
 test-all:
     uv run pytest

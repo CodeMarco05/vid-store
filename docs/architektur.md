@@ -73,7 +73,7 @@ tests/     domain/ codec/ video/ cli/        (spiegelt src)
 | Typen | **mypy** (strict) | fängt Agentenfehler früh | pyright |
 | Architekturregeln | **import-linter** | Schichtregeln als automatischer Check | Konvention allein (weich) |
 | Binary (spät) | **PyInstaller** | verbreitet für CLI-Binaries mit nativen Wheels | shiv, Nuitka |
-| CI | **GitLab CI** (`.gitlab-ci.yml`: Stufen `lint`, `test`, derselbe Befehl wie lokal) | Kursvorgabe/Empfehlung | – |
+| CI | **GitLab CI** (`.gitlab-ci.yml`): Docker-Runner (Tag `build`), Image `python:3.13-slim`, `uv` und `just` (PyPI `rust-just`) per pip, Stufen `lint` und `test` mit denselben `just`-Rezepten wie lokal, JUnit-Bericht, `UV_FROZEN=1`, Cache über `uv.lock` | Kursvorgabe/Empfehlung; keine Werkzeuge auf dem Runner-Host nötig | Shell-Runner (Tag `shell`: hängt von der Installation auf dem Host ab) |
 | Sicherheit (Woche 8) | **pip-audit**, **pip-licenses**, **gitleaks** | Abhängigkeitsprüfung, Lizenzliste, Secret-Scan | – |
 
 Regeln: eine passende Bibliothek je Aufgabe, nichts ohne Grund hinzufügen. Jede neue Abhängigkeit wird vor der Aufnahme geprüft (existiert, nötig, aktuell, Lizenz). Versionen werden beim Anlegen des Projekts gegen die aktuelle Dokumentation geprüft, nicht aus dem Gedächtnis des Agenten übernommen.
@@ -85,6 +85,7 @@ Regeln: eine passende Bibliothek je Aufgabe, nichts ohne Grund hinzufügen. Jede
 | **Ein Prüfbefehl** (lokal = CI) | `just check` = ruff (Lint + Format) + mypy + import-linter + pytest (schnelle Tests) |
 | Alle Tests inkl. langsamer | `just test-all` |
 | Starten | `uv run vidstore <befehl>` |
+| Tests mit JUnit-Bericht (CI) | `just test-ci` |
 | Binary bauen / testen | `just build` / `just test-binary` |
 
 Langsame Tests (echtes Video, Kompression) tragen die pytest-Marke `slow`.
@@ -138,6 +139,7 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Reihenfolge Chunk → Nachricht (CRC) → Reed-Solomon → Raster; CRC nur über Nutzdaten | RS schützt auch den Header; CRC fängt seltene Fehlkorrekturen, Sync-Byte leere Bilder | CRC über Header + Nutzdaten (robuster, später prüfbar); RS vor dem Header |
 | 2026-11-13 | Chunking, Nachricht und Fehlerkorrektur als drei unabhängige Module hinter Protokollen (`Chunker`, `ErrorCorrector`) | austauschbar und einzeln testbar; kein Modul kennt ein anderes | ein gemeinsamer Codec-Block |
 | 2026-11-13 | Fester 14-Byte-Header, Big-Endian, Index u32 | einfach, ausreichend (4 Mrd. Frames), keine Zusatzbibliothek | msgspec für jeden Frame (zu groß/langsam) |
+| 2026-11-13 | CI auf dem Docker-Runner (Tag `build`) mit Image `python:3.13-slim` statt Shell-Runner; `just` über PyPI-Paket `rust-just` | Docker-Runner ist aktiv und braucht keine Vorinstallation; Shell-Runner `#79` hängt von der Host-Installation ab, `#78` ist pausiert; kein Download von GitHub nötig | Shell-Runner; uv-Image von ghcr.io (Zugriff ungewiss) |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

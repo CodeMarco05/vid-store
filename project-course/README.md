@@ -22,3 +22,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 006 | 2026-11-13 | Chunking and message framing (spec draft, tests, code) | Marco (with Claude) | – |
 | 007 | 2026-11-13 | Error correction: decision (Reed-Solomon) and spec 02 | Marco (with Claude) | – |
 | 008 | 2026-11-13 | Error correction: implementation and tests | Carlo (with Claude) | – |
+| 009 | 2026-11-13 | GitLab CI pipeline on every push | Marco (with Claude) | – |
