@@ -57,6 +57,12 @@ source_modules = ["vidstore.domain"]
 forbidden_modules = ["vidstore.codec", "vidstore.video", "vidstore.cli"]
 
 [[tool.importlinter.contracts]]
+name = "video adapter only moves images (no codec or cli imports)"
+type = "forbidden"
+source_modules = ["vidstore.video"]
+forbidden_modules = ["vidstore.codec", "vidstore.cli"]
+
+[[tool.importlinter.contracts]]
 name = "only the video adapter imports PyAV"
 type = "forbidden"
 source_modules = ["vidstore.domain", "vidstore.codec", "vidstore.cli"]

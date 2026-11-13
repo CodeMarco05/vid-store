@@ -31,3 +31,7 @@ class InputError(VidstoreError):
 
 class NotImplementedYetError(VidstoreError):
     """The requested part of the pipeline is not implemented yet."""
+
+
+class VideoError(VidstoreError):
+    """A video file cannot be written or read (not a video, no video stream, damaged)."""
