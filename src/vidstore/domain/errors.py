@@ -21,6 +21,10 @@ class FecError(VidstoreError):
     """Error correction failed: damage exceeds what the code can repair, or bad length."""
 
 
+class StreamError(VidstoreError):
+    """A frame sequence is not a complete, intact vidstore stream (no header, gap, checksum)."""
+
+
 class InputError(VidstoreError):
     """A path or file given by the user cannot be used (missing, exists, same file, ...)."""
 
