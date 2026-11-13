@@ -74,7 +74,8 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 - Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
-- Specs 01 (chunking/framing), 02 (error correction) and 03 (CLI) are implemented but still unapproved by both members.
+- Specs 01 (chunking/framing), 02 (error correction), 03 (CLI), 04 (raster) and 05 (stream) are implemented but still unapproved by both members.
+- Next sub-step: `video/` writer/reader (PyAV) and a real `Transcoder` (`.part`, atomic rename, self-verify).
 - First CI pipeline run on the server not yet observed.
 - Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.

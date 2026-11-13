@@ -25,3 +25,5 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 009 | 2026-11-13 | GitLab CI pipeline on every push | Marco (with Claude) | – |
 | 010 | 2026-11-13 | CLI: commands, options, help, output protection | Carlo (with Claude) | – |
 | 011 | 2026-11-13 | Raster: bytes <-> pixel cells (codec/grid.py) | Marco (with Claude) | – |
+| 012 | 2026-11-13 | Stream: spec draft 05 (BOOT, META, DATA), waiting for review | Carlo (with Claude) | – |
+| 013 | 2026-11-13 | Stream: implementation and tests (records + codec/stream.py) | Carlo (with Claude) | – |

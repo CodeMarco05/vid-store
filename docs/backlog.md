@@ -25,11 +25,12 @@ Als Nutzer will ich, dass ein Block als Raster großer Zellen in ein Bild geschr
 - [x] Lesen aus der Zellmitte mit Schwellenwert; robust gegen Rauschen, weiche und zerstörte Zellkanten, Kontrastverlust (1 und 3 Bit)
 - [x] Kapazität (Bytes je Bild) berechnet und getestet (`domain/capacity.grid_shape`)
 - [ ] Einbindung in Strom und Video (nächste Teilschritte)
+- Strom: Spec [`05-strom.md`](specs/05-strom.md) (Entwurf, umgesetzt, Freigabe ausstehend): `domain/records.py` (BOOT/META), `codec/stream.py` (Bilderfolge ↔ Datei, Wiederholung, Lücken, sha256); im Speicher getestet, Video folgt (Teilschritt 3)
 - Spec: [`04-raster.md`](specs/04-raster.md) (Entwurf, Freigabe ausstehend). Bekannte Grenze: 2 Bit nicht robust gegen Kontrastverlust.
 
 ## Story 4 – Streaming und sichere Ausgabe
 Als Nutzer will ich sehr große Dateien verarbeiten, ohne dass Speicher oder halbe Ausgaben zum Problem werden.
-- [ ] Eingabe wird blockweise gelesen, ein Frame nach dem anderen (Test auf beschränkten Speicher)
+- [ ] Eingabe wird blockweise gelesen, ein Frame nach dem anderen (Test auf beschränkten Speicher) – Strom erfüllt das schon (Test `test_encode_reads_one_chunk_at_a_time`), Pipeline mit Video noch offen
 - [ ] Ausgabe über `.part` und atomares Umbenennen
 - [x] Ausgabe nie = Eingabe/Video, auch mit `--force` (Prüfung in `cli/pipeline.py`, Spec 03)
 - Spec: noch nicht angelegt

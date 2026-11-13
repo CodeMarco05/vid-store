@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster). Noch offen: `codec/stream.py`, `video/`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom). Noch offen: `video/`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
 
@@ -99,7 +99,8 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 | `chunking.py` | Stream in gleich große Chunks zerlegen und prüfend zusammensetzen (lazy, konstanter Speicher) | Protokoll `Chunker` (`FixedSizeChunker`) | `docs/specs/01-chunking-und-framing.md` |
 | `header.py` | Block fester Größe: `Sync 0xA5 · Typ · Index u32 · Länge u32 · CRC32 · Nutzdaten · 0x00-Auffüllung` (14 Byte Header, Big-Endian) | Funktionen `pack`/`unpack` (nur `Message`) | Spec 01 |
 | `fec.py` | Reed-Solomon, `nsym` Paritätsbytes je Block (Standard 32 → korrigiert 16 Byte/Block), Blöcke gleichmäßig verteilt und byteweise **verschränkt**; ein Burst von `n·nsym/2` Byte wird korrigiert | Protokoll `ErrorCorrector` (`ReedSolomonCorrector`) | `docs/specs/02-fehlerkorrektur.md` |
-| `errors.py` | `VidstoreError` mit `InvalidParameterError`, `ChunkSequenceError`, `FrameError`, `FecError` | – | – |
+| `records.py` | BOOT-Datensatz (feste 13 Byte: Version, Profil, Anzahl META-Bilder) und META-Datensatz (msgspec/msgpack: Name, Größe, sha256) mit Prüfung, `file_info` (sha256 blockweise) | – | `docs/specs/05-strom.md` |
+| `errors.py` | `VidstoreError` mit `InvalidParameterError`, `ChunkSequenceError`, `FrameError`, `FecError`, `StreamError` | – | – |
 
 **Mehrstufiger Schutz gegen falsche Daten:** Reed-Solomon repariert oder scheitert laut (`FecError`); in seltenen Fällen kann es über dem Limit fehlkorrigieren, das fängt die CRC32 der Nachricht ab; ein leeres/weißes Bild fängt das Sync-Byte ab; am Ende prüft die Pipeline sha256 der ganzen Datei. Test `test_heavy_random_damage_never_yields_a_wrong_message` sichert die Kette ab.
 
@@ -112,6 +113,13 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - Lesen: Mittelwert des inneren Quadrats jeder Zelle (äußere `cell // 4` Pixel ignoriert), dann Schwelle 128 bzw. nächste Graustufe.
 - Rastergröße kommt aus `domain/capacity.grid_shape`, damit Kapazitätsrechnung und Raster nie auseinanderlaufen.
 - Bekannte Grenze: 2 Bit (feste Graustufen) verträgt keinen Kontrastverlust; für Plattformen 1 Bit (`youtube`).
+
+## Strom (implementiert, `codec/stream.py`)
+
+- Aufbau `BOOT × 4 | META × m | DATA × d`, jedes Bild `repeat`-mal. Jedes Bild = `grid.render(fec.encode(header.pack(...)))`.
+- BOOT-Bilder in festem Layout (1 Bit, Zelle 16, nsym 32, Auflösung aus der Bildgröße), damit der Decoder ohne Vorwissen startet; Suche höchstens in den ersten 300 Bildern.
+- `encode_frames(source, info, profile)` prüft alles vorab und liest dann Chunk für Chunk (konstanter Speicher). `decode_frames(images, sink)` schreibt fortlaufend und gibt erst nach vollständigen Daten + sha256 den `FileInfo` zurück, sonst `StreamError`; aufräumen (`.part`) macht der Aufrufer.
+- Beschädigte Kopien werden übersprungen (Wiederholung heilt); fehlende Indizes werden benannt; gleicher Index mit anderem Inhalt, falsche Reihenfolge, mehr Daten als angekündigt, BOOT mitten im Strom → `StreamError`. Gespeicherter Dateiname wird vor dem Schreiben geprüft (kein Pfadanteil, ≤ 255 Byte).
 
 ## CLI (implementiert, `cli/`)
 
@@ -159,6 +167,9 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Platzhalter `hello` (+ `domain/greeting.py` und Tests) entfernt | war nur für das Walking Skeleton gedacht, durch echte Befehle ersetzt | behalten (toter Code) |
 | 2026-11-13 | Raster liest den Mittelwert des inneren Quadrats jeder Zelle (Rand `cell // 4` ignoriert) | Kompressionsartefakte sitzen an Zellkanten; Test mit komplett zerstörten Kanten | ein Pixel in der Zellmitte (empfindlich gegen Rauschen); ganze Zelle mitteln (Kanten verfälschen das Ergebnis, durch Mutationsprobe als ungetestet aufgefallen) |
 | 2026-11-13 | Feste Graustufen 255/170/85/0 für 2 Bit, Grenze bei Kontrastverlust dokumentiert statt verdeckt | einfach, für Plattformen gibt es 1 Bit; Kalibrierung über den Rand ist möglich, aber erst bei Bedarf | Stufen aus dem Rand kalibrieren (später) |
+| 2026-11-13 | BOOT-Datensatz als feste 13-Byte-Struktur mit Formatversion, BOOT-Bilder fest 1 Bit / Zelle 16 / nsym 32, 4 Kopien | ohne Vorwissen und ohne Bibliothek lesbar; Version erlaubt spätere Formatänderung mit klarer Meldung (Agent-Vorschlag, Carlo gab Go ohne Änderung) | BOOT ebenfalls per msgspec; Zelle 32 |
+| 2026-11-13 | META per msgspec/msgpack, Dateiname wird bei Encode und Decode geprüft | kompakt, typgeprüftes Entpacken; Name aus dem Video ist fremde Eingabe (Pfadangriff) | JSON |
+| 2026-11-13 | Decoder vergleicht Duplikate nur mit dem vorigen Bild (Strom ist geordnet) und schreibt fortlaufend, Prüfung am Ende | konstanter Speicher; falsche Reihenfolge wird laut gemeldet | Menge aller Indizes (verträgt Umordnung); alles im Speicher sammeln |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

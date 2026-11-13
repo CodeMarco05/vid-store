@@ -1,0 +1,285 @@
+"""Stream: a file as a sequence of images and back.
+
+``BOOT x 4 | META x m | DATA x d``, every logical image shown ``repeat`` times.
+Each image = grid(fec(header message)). BOOT images use a fixed layout (1 bit, cell 16,
+nsym 32) so the decoder can read the settings without knowing them.
+No video: images are numpy arrays. Spec: docs/specs/05-strom.md
+"""
+
+import hashlib
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from functools import lru_cache
+from itertools import islice, repeat
+from typing import BinaryIO
+
+from vidstore.codec.grid import Image, read, render
+from vidstore.domain.capacity import frame_bytes, payload_per_frame
+from vidstore.domain.chunking import FixedSizeChunker, chunk_count
+from vidstore.domain.errors import FecError, FrameError, InvalidParameterError, StreamError
+from vidstore.domain.fec import ReedSolomonCorrector
+from vidstore.domain.header import Message, MessageType, pack, payload_capacity, unpack
+from vidstore.domain.profiles import Profile
+from vidstore.domain.records import (
+    BOOT_RECORD_SIZE,
+    BootRecord,
+    FileInfo,
+    pack_boot,
+    pack_meta,
+    unpack_boot,
+    unpack_meta,
+)
+
+BOOT_COPIES = 4
+BOOT_SEARCH_LIMIT = 300
+_BOOT_CELL = 16
+_BOOT_NSYM = 32
+_MISSING_SHOWN = 10
+
+
+def boot_profile(width: int, height: int) -> Profile:
+    """The fixed layout of BOOT images for a video of ``width`` x ``height``."""
+    return Profile(color_bits=1, cell_size=_BOOT_CELL, width=width, height=height, nsym=_BOOT_NSYM)
+
+
+@dataclass(frozen=True)
+class _Layout:
+    corrector: ReedSolomonCorrector
+    message_size: int  # header message bytes before parity
+    encoded_size: int  # bytes after parity, at the start of the grid
+
+
+@lru_cache(maxsize=16)
+def _layout(profile: Profile) -> _Layout:
+    corrector = ReedSolomonCorrector(profile.nsym)
+    message_size = corrector.max_data_size(frame_bytes(profile))
+    return _Layout(corrector, message_size, corrector.encoded_size(message_size))
+
+
+def render_message(message: Message, profile: Profile) -> Image:
+    """Draw one message (header + parity) into an image."""
+    layout = _layout(profile)
+    return render(layout.corrector.encode(pack(message, layout.message_size)), profile)
+
+
+def read_message(image: Image, profile: Profile) -> Message | None:
+    """Read one message, or ``None`` if the image is damaged or not a vidstore message."""
+    layout = _layout(profile)
+    raw = read(image, profile)[: layout.encoded_size]
+    try:
+        return unpack(layout.corrector.decode(raw))
+    except (FecError, FrameError):
+        return None
+
+
+def _check_boot_fits(width: int, height: int) -> Profile:
+    problem = (
+        f"resolution {width}x{height} is too small for the vidstore header "
+        f"({BOOT_RECORD_SIZE} bytes in {_BOOT_CELL}-pixel cells); use a larger resolution"
+    )
+    try:
+        fixed = boot_profile(width, height)
+        room = payload_capacity(_layout(fixed).message_size)
+    except InvalidParameterError:
+        raise InvalidParameterError(problem) from None
+    if room < BOOT_RECORD_SIZE:
+        raise InvalidParameterError(problem)
+    return fixed
+
+
+# --- encode --------------------------------------------------------------------------------
+
+
+def encode_frames(source: BinaryIO, info: FileInfo, profile: Profile) -> Iterator[Image]:
+    """Images for the whole stream. Checks everything up front, then reads chunk by chunk.
+
+    Repeats are the same array object; treat the images as read-only.
+    """
+    meta = pack_meta(info)
+    payload = payload_per_frame(profile)
+    fixed = _check_boot_fits(profile.width, profile.height)
+    meta_count = chunk_count(len(meta), payload)
+    boot = pack_boot(BootRecord(profile, meta_count))
+    return _encode(source, info, profile, fixed, boot, meta, payload)
+
+
+def _encode(
+    source: BinaryIO,
+    info: FileInfo,
+    profile: Profile,
+    fixed: Profile,
+    boot: bytes,
+    meta: bytes,
+    payload: int,
+) -> Iterator[Image]:
+    shown = profile.repeat
+    for copy in range(BOOT_COPIES):
+        yield from repeat(render_message(Message(MessageType.BOOT, copy, boot), fixed), shown)
+    for index, start in enumerate(range(0, len(meta), payload)):
+        message = Message(MessageType.META, index, meta[start : start + payload])
+        yield from repeat(render_message(message, profile), shown)
+    total = 0
+    for chunk in FixedSizeChunker(payload).split(source):
+        total += len(chunk.data)
+        if total > info.size:
+            raise InvalidParameterError(
+                f"input is larger than the announced size of {info.size} bytes"
+            )
+        message = Message(MessageType.DATA, chunk.index, chunk.data)
+        yield from repeat(render_message(message, profile), shown)
+    if total != info.size:
+        raise InvalidParameterError(
+            f"input ended after {total} bytes, but the announced size is {info.size} bytes"
+        )
+
+
+# --- decode --------------------------------------------------------------------------------
+
+
+def decode_frames(images: Iterable[Image], sink: BinaryIO) -> FileInfo:
+    """Write the stored file to ``sink`` and return its checked metadata.
+
+    Raises ``StreamError`` unless every data frame was read and size and sha256 match.
+    Bytes already written to ``sink`` are then invalid; the caller discards them.
+    """
+    frames = iter(images)
+    boot, shape = _find_boot(frames)
+    profile = boot.profile
+    if shape != (profile.height, profile.width, 3):
+        raise StreamError(
+            f"header says {profile.width}x{profile.height}, but the frames are "
+            f"{shape[1]}x{shape[0]}"
+        )
+    return _Decoder(boot, sink).run(frames)
+
+
+@lru_cache(maxsize=4)
+def _boot_profile_for(shape: tuple[int, ...]) -> Profile | None:
+    if len(shape) != 3 or shape[2] != 3:
+        return None
+    try:
+        return _check_boot_fits(shape[1], shape[0])
+    except InvalidParameterError:
+        return None
+
+
+def _find_boot(frames: Iterator[Image]) -> tuple[BootRecord, tuple[int, ...]]:
+    for image in islice(frames, BOOT_SEARCH_LIMIT):
+        fixed = _boot_profile_for(image.shape)
+        if fixed is None:
+            continue
+        message = read_message(image, fixed)
+        if message is not None and message.type == MessageType.BOOT:
+            return unpack_boot(message.payload), image.shape
+    raise StreamError(
+        f"no vidstore header found in the first {BOOT_SEARCH_LIMIT} frames: "
+        "not a vidstore video, or too damaged"
+    )
+
+
+def _missing_message(missing: list[int], total: int) -> str:
+    shown = ", ".join(str(i) for i in missing[:_MISSING_SHOWN])
+    more = ", ..." if len(missing) > _MISSING_SHOWN else ""
+    return f"missing data frames: {shown}{more} ({len(missing)} of {total})"
+
+
+class _Decoder:
+    """Accepts messages in stream order. Position: META i -> i, DATA j -> meta_count + j."""
+
+    def __init__(self, boot: BootRecord, sink: BinaryIO) -> None:
+        self.profile = boot.profile
+        self.fixed = boot_profile(self.profile.width, self.profile.height)
+        self.shape = (self.profile.height, self.profile.width, 3)
+        self.payload = payload_per_frame(self.profile)
+        self.meta_count = boot.meta_frames
+        self.sink = sink
+        self.meta_parts: list[bytes] = []
+        self.info: FileInfo | None = None
+        self.data_count = 0
+        self.last = -1  # position of the last accepted message
+        self.last_payload = b""
+        self.missing: list[int] = []
+        self.digest = hashlib.sha256()
+
+    def run(self, frames: Iterator[Image]) -> FileInfo:
+        for image in frames:
+            message = self._read(image)
+            if message is not None:
+                self._accept(message)
+        return self._finish()
+
+    def _read(self, image: Image) -> Message | None:
+        if image.shape != self.shape:
+            raise StreamError(f"frame has size {image.shape}, expected {self.shape}")
+        message = read_message(image, self.profile)
+        if message is None and self.profile != self.fixed:
+            message = read_message(image, self.fixed)
+            if message is not None and message.type != MessageType.BOOT:
+                message = None
+        if message is not None and message.type == MessageType.BOOT:
+            if self.last >= 0:
+                raise StreamError("unexpected vidstore header frame in the middle of the stream")
+            return None  # another BOOT copy
+        return message  # None: unreadable copy, a repeat may heal it
+
+    def _accept(self, message: Message) -> None:
+        is_meta = message.type == MessageType.META
+        if is_meta and message.index >= self.meta_count:
+            raise StreamError(
+                f"metadata frame {message.index} beyond the announced {self.meta_count}"
+            )
+        position = message.index if is_meta else self.meta_count + message.index
+        name = f"{'metadata' if is_meta else 'data'} frame {message.index}"
+        if position == self.last:
+            if message.payload != self.last_payload:
+                raise StreamError(f"{name} appears twice with different content")
+            return  # repeat
+        if position < self.last:
+            raise StreamError(f"{name} is out of order")
+        if position > self.last + 1:
+            if self.last + 1 < self.meta_count:
+                raise StreamError("file metadata frames are missing or unreadable")
+            self.missing.extend(range(self.last + 1 - self.meta_count, message.index))
+        self.last = position
+        self.last_payload = message.payload
+        if is_meta:
+            self._take_meta(message)
+        else:
+            self._take_data(message)
+
+    def _take_meta(self, message: Message) -> None:
+        self.meta_parts.append(message.payload)
+        if message.index == self.meta_count - 1:
+            self.info = unpack_meta(b"".join(self.meta_parts))
+            self.data_count = chunk_count(self.info.size, self.payload)
+
+    def _take_data(self, message: Message) -> None:
+        assert self.info is not None  # positions guarantee META came first
+        index = message.index
+        if index >= self.data_count:
+            raise StreamError(
+                f"more data than announced: data frame {index}, "
+                f"the file has {self.data_count} data frames"
+            )
+        last_size = self.info.size - (self.data_count - 1) * self.payload
+        expected = self.payload if index < self.data_count - 1 else last_size
+        if len(message.payload) != expected:
+            raise StreamError(
+                f"data frame {index} has {len(message.payload)} bytes, expected {expected}"
+            )
+        if not self.missing:
+            self.sink.write(message.payload)
+            self.digest.update(message.payload)
+
+    def _finish(self) -> FileInfo:
+        if self.info is None:
+            raise StreamError(
+                f"the video ends before the file metadata is complete "
+                f"({len(self.meta_parts)} of {self.meta_count} metadata frames)"
+            )
+        self.missing.extend(range(self.last + 1 - self.meta_count, self.data_count))
+        if self.missing:
+            raise StreamError(_missing_message(self.missing, self.data_count))
+        if self.digest.hexdigest() != self.info.sha256:
+            raise StreamError("sha256 of the restored data does not match: the video is damaged")
+        return self.info

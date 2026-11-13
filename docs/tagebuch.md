@@ -66,3 +66,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** Nur das Raster (`codec/grid.py`, numpy, kein Video) mit Spec 04 und 34 Tests; gesamt 231 grün.
 - **Entscheidung:** übernommen. Die Mutationsprobe fand zwei Lücken in den Tests (ganze Zelle statt Zellmitte mitteln, Schwelle 64 statt 128 blieben unbemerkt). Neue Tests: zerstörte Zellkanten, Kontrastverlust. Dabei aufgefallen: 2 Bit (Graustufen) ist bei Kontrastverlust nicht robust; als Grenze dokumentiert und mit Test festgehalten statt versteckt. Zweiter Befund: veralteter Python-Bytecode täuschte nach einer Mutation Fehler im Originalcode vor; Ursache gefunden, Regel ergänzt.
 - **Nächstes Mal:** Teilschritt 2 (Strom: BOOT/META/DATA) erst nach Go.
+
+### 2026-11-13 – Strom: BOOT, META, DATA
+- **Autor:** Carlo Derouaux
+- **Story / Commit / MR:** Stories 0, 3, 4, 7; Spec 05; Commit siehe Git-Verlauf. Einträge: `project-course/entries/012-strom-spec.md`, `013-strom-umsetzung.md`
+- **An den Agenten gegeben:** Zuerst einen vom Agenten selbst vorgeschlagenen Prompt (Spec zuerst, nach der Spec anhalten), dann "Strom bauen, testen, iterieren, bei Unklarheiten fragen". Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** Spec 05 mit acht markierten Agent-Entscheidungen (E1–E8) und Alternativen; `domain/records.py` und `codec/stream.py` mit 110 neuen Tests, gesamt 341 grün. Mutationsprobe: 2 von 17 eingebauten Fehlern blieben zunächst unbemerkt (zu kleine BOOT-Bilder, verlorenes META-Bild), zwei Tests ergänzt.
+- **Entscheidung:** übernommen; E1–E8 ohne Änderung. Gemerkt durch: Mutationsprobe, nicht durch die grünen Tests. Grenze: nur synthetische Schäden, keine echte Kompression; Strom muss geordnet sein.
+- **Nächstes Mal:** E1–E8 vor der Freigabe noch einmal bewusst prüfen; Video-Adapter (Teilschritt 3).
