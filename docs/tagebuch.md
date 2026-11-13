@@ -58,3 +58,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** `encode`, `decode`, `verify`, `info`, `presets`, `--version` mit Hilfe, Wertebereichen und Beispielen; Profile/Presets und Kapazitätsrechnung in der Domain; Ausgabeschutz (auch Symlink/`..`); 95 neue Tests, gesamt 197 grün; Mutationsprobe mit 10 eingebauten Fehlern: alle gefunden. Die eigentliche Umwandlung fehlt noch, die CLI sagt das offen ("not implemented yet").
 - **Entscheidung:** übernommen. Fehler des Agenten: Beim Umbenennen von Parametern per Textersatz wurde aus `profile.` ein `prosource.`; ruff fand eine Stelle, ein `diff` gegen die Sicherung zwei weitere in Ausgabetexten, die kein Test abdeckte. Zurück auf die Sicherung, Test ergänzt, Regel in `AGENTS.md`/`CLAUDE.md` aufgenommen.
 - **Nächstes Mal:** Raster/Codec (Story 3), damit `encode` wirklich arbeitet; Presets nach Messung festlegen.
+
+### 2026-11-13 – Raster: Bytes ↔ Pixelzellen
+- **Autor:** Marco Brandt
+- **Story / Commit / MR:** Story 3, Spec 04; Commit siehe Git-Verlauf. Eintrag: `project-course/entries/011-raster.md`
+- **An den Agenten gegeben:** Erst Plan für den nächsten Teil anfordern, dann Go mit der Vorgabe "kleine Teile, keine großen Änderungen, einzeln testbare Subsysteme". Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** Nur das Raster (`codec/grid.py`, numpy, kein Video) mit Spec 04 und 34 Tests; gesamt 231 grün.
+- **Entscheidung:** übernommen. Die Mutationsprobe fand zwei Lücken in den Tests (ganze Zelle statt Zellmitte mitteln, Schwelle 64 statt 128 blieben unbemerkt). Neue Tests: zerstörte Zellkanten, Kontrastverlust. Dabei aufgefallen: 2 Bit (Graustufen) ist bei Kontrastverlust nicht robust; als Grenze dokumentiert und mit Test festgehalten statt versteckt. Zweiter Befund: veralteter Python-Bytecode täuschte nach einer Mutation Fehler im Originalcode vor; Ursache gefunden, Regel ergänzt.
+- **Nächstes Mal:** Teilschritt 2 (Strom: BOOT/META/DATA) erst nach Go.

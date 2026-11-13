@@ -17,13 +17,19 @@ META_BYTES_ESTIMATE = 300  # file name + size + sha256, assumed for planning onl
 _HINT = "use smaller cells, a larger resolution or less parity (fec)"
 
 
-def frame_bytes(profile: Profile) -> int:
-    """Bytes one frame can carry (before parity and header)."""
-    columns = profile.width // profile.cell_size - 2
+def grid_shape(profile: Profile) -> tuple[int, int]:
+    """Data cells as (rows, columns): whole cells inside a one-cell border ring."""
     rows = profile.height // profile.cell_size - 2
+    columns = profile.width // profile.cell_size - 2
     if columns < 1 or rows < 1:
         raise InvalidParameterError(f"no room for data cells in the frame: {_HINT}")
-    return columns * rows * profile.color_bits // 8
+    return rows, columns
+
+
+def frame_bytes(profile: Profile) -> int:
+    """Bytes one frame can carry (before parity and header)."""
+    rows, columns = grid_shape(profile)
+    return rows * columns * profile.color_bits // 8
 
 
 def payload_per_frame(profile: Profile) -> int:

@@ -21,10 +21,11 @@ Als Nutzer will ich, dass kleine Bildfehler korrigiert und zu große Schäden la
 
 ## Story 3 – Raster (Codec): Bytes ↔ Pixelzellen
 Als Nutzer will ich, dass ein Block als Raster großer Zellen in ein Bild geschrieben und wieder gelesen wird, damit die Daten ein Videobild tragen.
-- [ ] Round trip Block → Bild → Block für 1 Bit/Zelle (S/W), Zelle teilt Auflösung nicht
-- [ ] Schwellenwert in der Zellmitte; leeres weißes/schwarzes Bild wird nie als Nachricht gelesen
-- [ ] Kapazität (Bytes je Bild) wird berechnet und ist getestet (Randfälle)
-- Spec: noch nicht angelegt
+- [x] Round trip Block → Bild → Block für 1, 2 und 3 Bit/Zelle, auch wenn die Zelle die Auflösung nicht teilt
+- [x] Lesen aus der Zellmitte mit Schwellenwert; robust gegen Rauschen, weiche und zerstörte Zellkanten, Kontrastverlust (1 und 3 Bit)
+- [x] Kapazität (Bytes je Bild) berechnet und getestet (`domain/capacity.grid_shape`)
+- [ ] Einbindung in Strom und Video (nächste Teilschritte)
+- Spec: [`04-raster.md`](specs/04-raster.md) (Entwurf, Freigabe ausstehend). Bekannte Grenze: 2 Bit nicht robust gegen Kontrastverlust.
 
 ## Story 4 – Streaming und sichere Ausgabe
 Als Nutzer will ich sehr große Dateien verarbeiten, ohne dass Speicher oder halbe Ausgaben zum Problem werden.

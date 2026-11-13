@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). Noch offen: `codec/`, `video/`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster). Noch offen: `codec/stream.py`, `video/`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
 
@@ -105,6 +105,14 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 
 **Größenableitung:** Der Codec liefert die Bytes je Bild `frame_bytes`; der Aufrufer rechnet `message_capacity = max_data_size(frame_bytes)` (Fehlerkorrektur), `chunk_size = payload_capacity(message_capacity)` (Header) und füllt Restbytes im Bild mit 0x00.
 
+## Raster (implementiert, `codec/grid.py`)
+
+- `render(data, profile)` zeichnet einen Byte-Block als Zellraster in ein RGB-Bild (`numpy`, `uint8`), `read(image, profile)` liest ihn zurück (immer `frame_bytes` Bytes; die echte Länge steht im Nachrichtenheader).
+- Rand: Ring aus einer Zelle als Schachbrett, Ecke oben links schwarz; Restpixel weiß. Bit 1 = dunkel; 2 Bit = Graustufen 255/170/85/0; 3 Bit = ein Bit je Farbkanal.
+- Lesen: Mittelwert des inneren Quadrats jeder Zelle (äußere `cell // 4` Pixel ignoriert), dann Schwelle 128 bzw. nächste Graustufe.
+- Rastergröße kommt aus `domain/capacity.grid_shape`, damit Kapazitätsrechnung und Raster nie auseinanderlaufen.
+- Bekannte Grenze: 2 Bit (feste Graustufen) verträgt keinen Kontrastverlust; für Plattformen 1 Bit (`youtube`).
+
 ## CLI (implementiert, `cli/`)
 
 - `app.py`: Typer-Befehle `encode`, `decode`, `verify`, `info`, `presets`, `--version`; jede Hilfe mit Wertebereichen und Beispiel. Erwartete Fehler (`VidstoreError`) werden zentral in `Error: …` auf stderr und Exit 1 übersetzt; Bedienfehler der CLI-Bibliothek Exit 2.
@@ -149,6 +157,8 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | CLI hängt über das Protokoll `Transcoder` an der Umwandlung; bis zur echten Pipeline meldet `UnavailableTranscoder` "not implemented yet" | CLI, Hilfe und Prüfungen sind jetzt fertig und testbar; nichts wird vorgetäuscht | CLI erst nach Codec/Video bauen; Platzhalter, der eine leere Datei schreibt (verworfen: täuscht Funktion vor) |
 | 2026-11-13 | Profil-Grenzen: Farbbits 1–3, Zelle 4–64, Breite 64–7680, Höhe 64–4320 (gerade), fps 1–60, Wiederholung 1–10, FEC 2–254; Presets `bw-hd` (Standard), `bw-4k`, `color-hd`, `youtube` | gerade Maße wegen yuv420p; Grenzen als Vorschlag, Presets endgültig nach Messung (Story 6) | Prüfung der Grenzen in Typer (`min`/`max`): würde Exit 2 und eine allgemeine Meldung liefern statt der Domain-Meldung |
 | 2026-11-13 | Platzhalter `hello` (+ `domain/greeting.py` und Tests) entfernt | war nur für das Walking Skeleton gedacht, durch echte Befehle ersetzt | behalten (toter Code) |
+| 2026-11-13 | Raster liest den Mittelwert des inneren Quadrats jeder Zelle (Rand `cell // 4` ignoriert) | Kompressionsartefakte sitzen an Zellkanten; Test mit komplett zerstörten Kanten | ein Pixel in der Zellmitte (empfindlich gegen Rauschen); ganze Zelle mitteln (Kanten verfälschen das Ergebnis, durch Mutationsprobe als ungetestet aufgefallen) |
+| 2026-11-13 | Feste Graustufen 255/170/85/0 für 2 Bit, Grenze bei Kontrastverlust dokumentiert statt verdeckt | einfach, für Plattformen gibt es 1 Bit; Kalibrierung über den Rand ist möglich, aber erst bei Bedarf | Stufen aus dem Rand kalibrieren (später) |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).
