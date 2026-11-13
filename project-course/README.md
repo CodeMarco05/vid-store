@@ -33,3 +33,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 017 | 2026-11-13 | justfile: grouped commands, film transform, showcases | Carlo (with Claude) | – |
 | 018 | 2026-11-13 | Web UI (`just serve`): workspace, jobs, typewriter theme | Marco (with Claude) | – |
 | 019 | 2026-11-13 | Job progress and remaining-time estimate in the web UI | Marco (with Claude) | – |
+| 020 | 2026-11-13 | Container image, compose, manual CI build to the registry, README quickstarts | Carlo (with Claude) | – |

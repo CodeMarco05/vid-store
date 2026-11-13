@@ -76,8 +76,8 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 ## Open points
 - Specs 01–09 (chunking, error correction, CLI, raster, stream, video/pipeline, carrier film, rescaling, web UI) are implemented but still unapproved by both members.
 - Web UI: Starlette suggests `httpx2` for the TestClient – provenance not checked, still on `httpx`. Not measured: how quickly the page answers while a CPU-heavy job runs (pure-Python Reed-Solomon holds the GIL).
+- Container: first run of the manual CI job `build-image` in GitLab not observed yet (registry enabled? runner allows Kaniko?). Kaniko v1.23.2 is archived upstream – replace when a privileged/rootless-capable runner is available.
 - MVP path left: Story 6 (real platform re-encoding test), persistent-data criterion; speed-up (Story 11) only after measuring (Reed-Solomon in pure Python dominates).
-- First CI pipeline run on the server not yet observed.
 - Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.
 - Submission deadline for week 5: check Moodle.

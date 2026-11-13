@@ -114,3 +114,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** `just serve` öffnet `localhost:3000`: Hochladen, Encode mit allen Optionen (auch Trägerfilm), Decode, Verify, Herunterladen; der Ordner verschwindet beim Beenden. 75 neue Tests, echter Lauf im Browser.
 - **Entscheidung:** angepasst – Upload-Grenze auf 1 GB statt der vorgeschlagenen 500 MB, alle Eingabeoptionen in die Oberfläche, `--port` für `just serve`. Gemerkt durch: eigene Tests im Browser. Fehler des Agenten: Beim Stoppen des Testservers traf er einen Prozess meines Browsers statt des Servers.
 - **Nächstes Mal:** Fortschritt/Restzeit für Aufträge; gemeinsam entscheiden, ob die Weboberfläche ins Produkt (und in die Präsentation) gehört.
+
+### 2026-11-13 – Container, Compose und Image-Build in der Pipeline
+- **Autor:** Carlo Derouaux
+- **Story / Commit / MR:** Story 9, Spec 10; noch nicht committet. Eintrag: `project-course/entries/020-container.md`
+- **An den Agenten gegeben:** Dockerfile, Compose, manueller Build-Schritt in GitLab mit Commit-Hash als Tag; zusätzlich README-Anleitungen für lokal und Docker, jeweils lokal testen. Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** Image läuft lokal (Weboberfläche und CLI bitgenau, ohne Root, nur über `127.0.0.1`), manueller Job `build-image` lädt `registry…:<kurzer Hash>` hoch; Job-Skript lokal gegen eine Test-Registry mit Passwort geprüft. README in einer frischen Kopie Schritt für Schritt nachgespielt. Die Pipeline (Lint, Test) läuft auf dem Server grün.
+- **Entscheidung:** angepasst – auf Rückfrage des Agenten: GitLab Container Registry statt eines externen Artifactory, kurzer Hash. Werkzeug Kaniko (archiviert) vom Agenten nach lokalen Tests gewählt, weil Buildah ohne Privilegien scheitert; Risiko notiert.
+- **Nächstes Mal:** ersten Knopfdruck in GitLab auswerten (Registry an? Runner erlaubt Kaniko?).

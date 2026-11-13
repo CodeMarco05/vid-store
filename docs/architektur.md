@@ -32,7 +32,7 @@ flowchart TD
     Platform[("Videoplattform, z. B. YouTube<br/>manuell: Upload / Download")] -. "Neu-Kodierung, Skalierung" .-> FS
 ```
 
-Es gibt keine Datenbank und keine Netzwerkzugriffe nach außen; die Weboberfläche lauscht standardmäßig nur auf `127.0.0.1`. Der Plattform-Upload ist ein manueller Schritt außerhalb von vidstore.
+Es gibt keine Datenbank und keine Netzwerkzugriffe nach außen (das Container-Image enthält dasselbe Programm); die Weboberfläche lauscht standardmäßig nur auf `127.0.0.1`. Der Plattform-Upload ist ein manueller Schritt außerhalb von vidstore.
 
 ### Datenfluss
 - **Encode:** Datei -> Chunks -> Frame-Nachricht (Header, CRC, Reed-Solomon) -> Pixelraster -> Frames -> H.264 -> `<out>.part` -> Selbstprüfung -> `<out>.mp4`
@@ -84,6 +84,8 @@ tests/     domain/ codec/ video/ service/ cli/ web/ scripts/
 | Architekturregeln | **import-linter** | Schichtregeln als automatischer Check | Konvention allein (weich) |
 | Weboberfläche | **FastAPI** (MIT) + **uvicorn** (BSD-3) + **python-multipart** (Apache-2.0); Tests mit **httpx** (BSD-3); Seite ohne Framework (HTML/CSS/JS) | Validierung eingebaut, gut testbar (`TestClient`), kein Build-Schritt | Starlette allein; Standardbibliothek (`cgi` fehlt in 3.13) |
 | Schrift | **Courier Prime** (SIL OFL 1.1, TTF im Paket, mit Lizenzdatei) | Schreibmaschinen-Look, darf gebündelt werden | Special Elite (Apache-2.0) |
+| Container | **Docker** (`Dockerfile`, zwei Stufen auf `python:3.13-slim`, Nutzer ohne Root, Health-Check), **Docker Compose** (`compose.yaml`, Port nur auf `127.0.0.1`) | ein Befehl zum Bauen/Starten ohne lokale Python-Umgebung | Binary (Story 9) |
+| Image-Build in CI | **Kaniko** `v1.23.2` (archiviert), manueller Job, Ziel GitLab Container Registry, Tag kurzer Commit-Hash | baut ohne privilegierten Runner (lokal geprüft) | Buildah (scheitert ohne Privilegien), Docker-in-Docker (braucht privilegierten Runner) |
 | Binary (spät) | **PyInstaller** | verbreitet für CLI-Binaries mit nativen Wheels | shiv, Nuitka |
 | CI | **GitLab CI** (`.gitlab-ci.yml`): Docker-Runner (Tag `build`), Image `python:3.13-slim`, `uv` und `just` (PyPI `rust-just`) per pip, Stufen `lint` und `test` mit denselben `just`-Rezepten wie lokal, JUnit-Bericht, `UV_FROZEN=1`, Cache über `uv.lock` | Kursvorgabe/Empfehlung; keine Werkzeuge auf dem Runner-Host nötig | Shell-Runner (Tag `shell`: hängt von der Installation auf dem Host ab) |
 | Sicherheit (Woche 8) | **pip-audit**, **pip-licenses**, **gitleaks** | Abhängigkeitsprüfung, Lizenzliste, Secret-Scan | – |
@@ -220,6 +222,8 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Weboberfläche mit FastAPI, temporärem Arbeitsordner, Aufträgen nacheinander; Grenze 1 GB je Datei (Marco, statt vorgeschlagener 500 MB), 2 GB alle Uploads | Plan des Agenten, von Marco freigegeben; Aufträge im Hintergrund, weil Umwandeln Minuten dauern kann | Starlette; Standardbibliothek; Prozess-Pool |
 | 2026-11-13 | Gemeinsamer Anwendungsteil `service/` (vorher in `cli/`), import-linter: `web` importiert nicht `cli`, `service` keine Oberfläche | Web nutzt dieselben Prüfungen und dieselbe Umwandlung; CLI darf `serve` starten | Web importiert aus `cli/` |
 | 2026-11-13 | `httpx2` (von Starlette 1.x für den TestClient empfohlen) nicht installiert, bei `httpx` geblieben | Herkunft des Pakets ungeprüft, Name typosquatting-verdächtig; `httpx` funktioniert (nur Warnung) | sofort `httpx2` installieren |
+| 2026-11-13 | Container-Image + Compose; manueller CI-Job `build-image` lädt `$CI_REGISTRY_IMAGE:<kurzer Hash>` hoch (Carlo: GitLab Registry, kurzer Hash) | Bereitstellung ohne lokale Python-Umgebung; Hochladen nur bewusst per Knopfdruck | JFrog Artifactory; voller Hash; Build bei jedem Push |
+| 2026-11-13 | Kaniko statt Buildah für den CI-Build, trotz archiviertem Projekt | Buildah scheiterte lokal ohne Privilegien (`unshare(CLONE_NEWUSER)`), Chainguard-Kaniko ist nicht öffentlich; Risiko: keine Sicherheitsupdates mehr → später ersetzen, wenn ein privilegierter oder rootless-fähiger Runner verfügbar ist | Docker-in-Docker; Buildah |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

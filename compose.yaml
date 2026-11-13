@@ -1,0 +1,17 @@
+# vidstore web UI in a container: `docker compose up --build`, then http://localhost:3000
+# Other host port: VIDSTORE_PORT=8080 docker compose up
+# Uploaded files live in the container's temporary folder and are gone when it stops.
+services:
+  vidstore:
+    build: .
+    image: vidstore:local
+    ports:
+      # bound to 127.0.0.1: reachable from this computer only (spec 09/10)
+      - "127.0.0.1:${VIDSTORE_PORT:-3000}:3000"
+    command: ["serve", "--host", "0.0.0.0", "--port", "3000"]
+    init: true # forwards Ctrl+C / docker stop to the server, so it cleans up
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: "no"

@@ -1,0 +1,30 @@
+# Only pyproject.toml, uv.lock and src/ are needed for the image.
+# Never send credentials or personal files to the build context.
+authors.local.md
+*.local.md
+.env
+.env.*
+
+.git
+.gitlab-ci.yml
+.venv
+.cache
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.import_linter_cache
+.hypothesis
+**/__pycache__
+**/*.py[cod]
+.DS_Store
+.idea
+
+docs
+project-course
+tests
+scripts
+sample
+dist
+build
+report.xml
+*.mp4

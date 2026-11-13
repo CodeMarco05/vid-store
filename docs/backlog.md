@@ -7,7 +7,7 @@ Sobald eine Spec existiert, leben die Kriterien dort; hier bleibt Story + Link. 
 Als Team will ich die dünnste Scheibe durch alle Komponenten, die mit einem Befehl baut, testet und startet, damit wir von Tag 1 lauffähig sind.
 - [x] Build/Test/Start mit einem Befehl, im README dokumentiert (`just check`, `uv run vidstore hello`)
 - [x] Datei → mp4 → Datei über CLI `encode`/`decode`, byte-identisch (mit Fehlerkorrektur; Ende-zu-Ende-Tests in `tests/cli/test_cli_end_to_end.py`, Spec 06)
-- [ ] Pipeline grün: `.gitlab-ci.yml` (Stufen `lint`, `test`, JUnit-Bericht) ist angelegt; erster grüner Lauf auf dem Server noch abzuwarten
+- [x] Pipeline grün: `.gitlab-ci.yml` (Stufen `lint`, `test`, JUnit-Bericht) läuft auf dem Server grün (vom Team in GitLab bestätigt, 2026-11-13)
 
 ## Story 1 – Chunking und Frame-Nachricht
 Als Entwickler:in der Pipeline will ich eine Datei in gleich große Stücke zerlegen und jedes Stück mit Header und Prüfsumme in einen Block fester Größe verpacken (und zurück), damit Beschädigungen erkannt werden.
@@ -61,7 +61,10 @@ Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
 - Spec: [`08-rueckskalierung.md`](specs/08-rueckskalierung.md) (Entwurf, umgesetzt, Freigabe ausstehend). Grenze: Original muss eine Standardgröße sein; Suche nur in den ersten 3 Bildern.
 - [ ] Später: Zuschnitt erkennen, gedroppte Frames reparieren
 
-## Story 9 – Binary und README
+## Story 9 – Binary, Container und README
+- [x] Container: `Dockerfile` + `compose.yaml`, lokal geprüft (Weboberfläche, CLI mit eingebundenem Ordner, Compose, Health-Check); Spec [`10-container.md`](specs/10-container.md)
+- [x] Manueller CI-Job `build-image` (Kaniko) lädt das Image mit kurzem Commit-Hash in die GitLab Container Registry; Job-Skript lokal gegen Test-Registry mit Passwort geprüft, erster Lauf in GitLab steht aus
+- [x] README: Schnellstart lokal (uv) und mit Docker, in frischer Kopie Schritt für Schritt getestet
 - [ ] `just build` erzeugt ein einzelnes Programm (PyInstaller); `just test-binary` testet es
 
 ## Story 10 – Trägerfilm (`--carrier`)

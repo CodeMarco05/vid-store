@@ -1,4 +1,5 @@
-# GitLab CI for vidstore: lint + tests on every push (branches, tags and merge requests).
+# GitLab CI for vidstore: lint + tests on every push (branches, tags and merge requests),
+# and a manual job that builds the container image and pushes it to the project's registry.
 # Uses the same just recipes as local development; `just check` = lint + types + arch + test.
 # Runner: instance Docker runner (tag "build"). No tools are needed on the runner host.
 
@@ -14,6 +15,7 @@ workflow:
 stages:
   - lint
   - test
+  - build
 
 variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -50,3 +52,38 @@ test:
     paths: [report.xml]
     reports:
       junit: report.xml
+
+# Manual: press "play" on this job in the GitLab UI (only after lint and test passed).
+# Builds the Dockerfile with Kaniko (no privileged runner needed) and pushes
+# $CI_REGISTRY_IMAGE:<short commit hash>. Login uses the job's own registry credentials.
+build-image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug # archived upstream, see spec 10 (D2)
+    entrypoint: [""]
+  needs: [lint, test]
+  rules:
+    - when: manual
+  allow_failure: true # the pipeline stays green when nobody presses the button
+  interruptible: false
+  cache: []
+  before_script: []
+  variables:
+    IMAGE: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+  script:
+    - |
+      if [ -z "$CI_REGISTRY_IMAGE" ]; then
+        echo "The container registry is not enabled for this project (Settings > General > Visibility)."
+        exit 1
+      fi
+    - mkdir -p /kaniko/.docker
+    - AUTH=$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
+    - printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" "$AUTH" > /kaniko/.docker/config.json
+    - >-
+      /kaniko/executor
+      --context "$CI_PROJECT_DIR"
+      --dockerfile "$CI_PROJECT_DIR/Dockerfile"
+      --destination "$IMAGE"
+      --label "org.opencontainers.image.revision=$CI_COMMIT_SHA"
+      --label "org.opencontainers.image.source=$CI_PROJECT_URL"
+    - echo "Pushed $IMAGE"

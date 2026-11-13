@@ -226,6 +226,35 @@ clean:
     rm -rf sample/out .pytest_cache .ruff_cache .mypy_cache .coverage report.xml
 
 # ---------------------------------------------------------------------------
+# 5. Container (needs Docker): same image as the manual CI job builds
+# ---------------------------------------------------------------------------
+
+# Build the image vidstore:local from the Dockerfile
+[group('5 container')]
+docker-build:
+    docker build -t vidstore:local .
+
+# Run the web UI in a container on http://localhost:PORT (Ctrl+C stops and cleans up)
+[group('5 container')]
+docker-serve PORT="3000": docker-build
+    docker run --rm --init -p 127.0.0.1:{{ PORT }}:3000 vidstore:local
+
+# Any vidstore command in the container, files from the current folder, e.g. `just docker-run encode a.zip a.mp4`
+[group('5 container')]
+docker-run *ARGS: docker-build
+    docker run --rm -v "$PWD:/data" -w /data vidstore:local {{ ARGS }}
+
+# Start the web UI with docker compose in the background (VIDSTORE_PORT=8080 for another port)
+[group('5 container')]
+compose-up:
+    docker compose up --build --detach
+
+# Stop the compose service and remove its container (uploaded files are gone)
+[group('5 container')]
+compose-down:
+    docker compose down
+
+# ---------------------------------------------------------------------------
 # helpers (hidden from the list)
 # ---------------------------------------------------------------------------
 
