@@ -98,3 +98,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** Videos, die eine Plattform verkleinert ausliefert, werden erkannt und zurückskaliert. Echter Test: `youtube`-mp4 auf 720p und 480p bei CRF 28 neu kodiert → bitgenau. Eigene numpy-Skalierung, kein neues Paket.
 - **Entscheidung:** übernommen. Gemerkt durch: Laufzeit der Tests (4K wurde zuerst probiert → Reihenfolge „kleinste zuerst“) und Mutationsprobe (diese Reihenfolge war ungetestet). Grenze: Original muss eine Standardgröße sein.
 - **Nächstes Mal:** Story 6 mit echtem Upload; Laufzeit der Suche bei fremden 4K-Videos messen.
+
+### 2026-11-13 – justfile für Bedienung und Vorführung
+- **Autor:** Carlo Derouaux
+- **Story / Commit / MR:** Story 0/9 (Bedienung, Demo); Commit siehe Git-Verlauf. Eintrag: `project-course/entries/017-justfile.md`
+- **An den Agenten gegeben:** eine Beispiel-`justfile` als Vorlage ("ähnlich, darf einfacher sein"). Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** Befehle in vier Gruppen (Video, Trägerfilm, Vorführung, Entwicklung); `just showcase-all` erzeugt Beispieltext und -film, codiert sieben Varianten und prüft jede mit `cmp` (alle bitgenau, ca. 1,5 min). CI-Rezepte unverändert.
+- **Entscheidung:** angepasst: Vorlage an unsere CLI angeglichen (`--color 3` statt `color`, `info` nur für Dateien, kein `build`, weil PyInstaller noch fehlt). Gemerkt durch: jedes Rezept einmal wirklich ausgeführt; dabei fiel ein Fehler im `fmt`-Rezept auf.
+- **Nächstes Mal:** Vorführung für die Präsentation (Woche 9) mit einem echten Film proben.

@@ -78,15 +78,16 @@ tests/     domain/ codec/ video/ cli/        (spiegelt src)
 
 Regeln: eine passende Bibliothek je Aufgabe, nichts ohne Grund hinzufügen. Jede neue Abhängigkeit wird vor der Aufnahme geprüft (existiert, nötig, aktuell, Lizenz). Versionen werden beim Anlegen des Projekts gegen die aktuelle Dokumentation geprüft, nicht aus dem Gedächtnis des Agenten übernommen.
 
-### Befehle (im Walking Skeleton angelegt, siehe `justfile`)
+### Befehle (siehe `justfile`, gruppiert: Video, Trägerfilm, Vorführung, Entwicklung)
 | Zweck | Befehl |
 |---|---|
 | Einrichten | `just setup` (`uv sync`) |
-| **Ein Prüfbefehl** (lokal = CI) | `just check` = ruff (Lint + Format) + mypy + import-linter + pytest (schnelle Tests) |
+| **Ein Prüfbefehl** (lokal = CI) | `just check` = ruff (Lint + Format) + mypy (`src tests scripts`) + import-linter + pytest (schnelle Tests) |
 | Alle Tests inkl. langsamer | `just test-all` |
-| Starten | `uv run vidstore <befehl>` |
+| Bedienen | `just video`, `just decode`, `just transform`, … (rufen `uv run vidstore` auf) |
+| Vorführung | `just showcase-all` (Beispieldaten aus `scripts/make_sample.py`, Ergebnisse in `sample/out/`) |
 | Tests mit JUnit-Bericht (CI) | `just test-ci` |
-| Binary bauen / testen | `just build` / `just test-binary` |
+| Binary bauen / testen | noch nicht vorhanden (Story 9) |
 
 Langsame Tests (echtes Video, Kompression) tragen die pytest-Marke `slow`.
 

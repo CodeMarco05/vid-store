@@ -30,3 +30,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 014 | 2026-11-13 | Video adapter (PyAV) and real encode/decode/verify | Marco (with Claude) | – |
 | 015 | 2026-11-13 | Carrier film (`--carrier`): cell pairs on a film | Marco (with Claude) | – |
 | 016 | 2026-11-13 | Resolution search and rescaling on decode (Story 8) | Carlo (with Claude) | – |
+| 017 | 2026-11-13 | justfile: grouped commands, film transform, showcases | Carlo (with Claude) | – |

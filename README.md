@@ -5,18 +5,19 @@ Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wied
 Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md).
 
 ## Voraussetzungen
-[uv](https://docs.astral.sh/uv/) und [just](https://just.systems/). Python 3.13 installiert uv bei Bedarf selbst. Für die langsamen Kompressionstests (`just test-all`) zusätzlich die `ffmpeg`-CLI (z. B. `brew install ffmpeg`); das Programm selbst braucht sie nicht, PyAV bringt ffmpeg mit.
+[uv](https://docs.astral.sh/uv/) und [just](https://just.systems/) (≥ 1.27, wegen Befehlsgruppen). Python 3.13 installiert uv bei Bedarf selbst. Eine ffmpeg-Installation ist nicht nötig: PyAV bringt ffmpeg mit, auch für die langsamen Tests.
 
 ## Befehle
-| Zweck | Befehl |
-|---|---|
-| Einrichten | `just setup` |
-| Starten | `uv run vidstore --help` oder `just run --help` |
-| Tests | `just test` (schnell), `just test-all` (alle) |
-| **Alles prüfen** (Lint, Typen, Architekturregeln, Tests – lokal wie in CI) | `just check` |
-| Formatieren | `just fmt` |
+`just` ohne Argument listet alle Befehle, gruppiert. `just` immer im Projektordner aufrufen: relative Pfade gelten von dort, und `decode` ohne OUTPUT schreibt dorthin.
 
-`just` ohne Argument listet alle Befehle.
+| Gruppe | Befehle |
+|---|---|
+| 1 Video | `just video IN OUT.mp4`, `video-youtube`, `video-color`, `video-4k`, `decode VIDEO [OUT]`, `verify IN VIDEO`, `info IN`, `presets`, `run …` (beliebiger `vidstore`-Befehl) |
+| 2 Trägerfilm | `just transform IN OUT.mp4`, `transform-color`, `transform-subtle` (Stärke 16), `transform-strong` (64), `transform-youtube`; Film: `sample/carrier.mp4` oder `CARRIER=film.mp4 just transform …` |
+| 3 Vorführung | `just showcase-all` (alle Beispiele: erzeugt Beispieltext und -film in `sample/`, codiert, decodiert, vergleicht mit `cmp`; ca. 1,5 min), einzeln `showcase-video`, `showcase-transform`, `showcase-strength` …; `sample-text`, `sample-film` |
+| 4 Entwicklung | **`just check`** (Lint, Typen, Architekturregeln, schnelle Tests – lokal wie in CI), `setup`, `test`, `test-all`, `coverage`, `fmt`, `clean` |
+
+Zusätzliche Optionen werden durchgereicht, z. B. `just video daten.zip daten.mp4 --force --fps 24`. `sample/` wird erzeugt und nie eingecheckt.
 
 ## Benutzung
 ```
