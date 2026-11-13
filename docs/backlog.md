@@ -64,8 +64,9 @@ Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
 - [ ] `just build` erzeugt ein einzelnes Programm (PyInstaller); `just test-binary` testet es
 
 ## Story 10 – Trägerfilm (`--carrier`)
-- [ ] Ergebnis sieht wie der Film aus, Datei trotzdem vollständig rückholbar, Decoder braucht den Film nicht
-- [ ] Ausgabe nie der Film oder die Eingabe
+- [x] Ergebnis sieht wie der Film aus, Datei trotzdem vollständig rückholbar, Decoder braucht den Film nicht (1 und 3 Bit über echtes mp4; nur synthetische Filme)
+- [x] Ausgabe nie der Film oder die Eingabe (auch mit `--force`, auch als `.part`)
+- Spec: [`07-traegerfilm.md`](specs/07-traegerfilm.md) (Entwurf, umgesetzt, Freigabe ausstehend). Auf Wunsch vor der MVP-Linie umgesetzt; Reihenfolge-Abweichung offen vermerkt.
 
 ## Story 11 – Optionale Beschleunigung
 - [ ] Frames parallel rendern, abgebrochene Encodes fortsetzen

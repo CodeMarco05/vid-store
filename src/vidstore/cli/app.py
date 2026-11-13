@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 
 from vidstore.cli.pipeline import (
+    Carrier,
     Transcoder,
     check_decode_paths,
     check_encode_paths,
@@ -19,8 +20,12 @@ from vidstore.domain.capacity import check_usable, payload_per_frame, plan
 from vidstore.domain.errors import InputError, VidstoreError
 from vidstore.domain.profiles import (
     DEFAULT_PRESET,
+    DEFAULT_STRENGTH,
     PRESETS,
+    STRENGTH_MAX,
+    STRENGTH_MIN,
     Profile,
+    check_strength,
     parse_resolution,
     resolve_profile,
 )
@@ -53,6 +58,24 @@ FecOption = Annotated[
     typer.Option("--fec", help="Reed-Solomon parity bytes per block, 2-254. More = more robust."),
 ]
 
+CarrierOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--carrier",
+        metavar="FILM",
+        help="Draw the data onto this film (looks like the film; 1 or 3 bits; about half the "
+        "capacity).",
+    ),
+]
+StrengthOption = Annotated[
+    int | None,
+    typer.Option(
+        "--strength",
+        help=f"Carrier strength, {STRENGTH_MIN}-{STRENGTH_MAX} (default {DEFAULT_STRENGTH}). "
+        "More = more robust, less like the film. Only with --carrier.",
+    ),
+]
+
 
 def _handled[**P, R](function: Callable[P, R]) -> Callable[P, R]:
     """Turn expected errors into a short message and exit code 1 (never a traceback)."""
@@ -81,6 +104,7 @@ def _profile(
     fps: int | None,
     repeat: int | None,
     fec: int | None,
+    carrier: bool = False,
 ) -> Profile:
     width, height = parse_resolution(resolution) if resolution else (None, None)
     profile = resolve_profile(
@@ -92,6 +116,7 @@ def _profile(
         fps=fps,
         repeat=repeat,
         nsym=fec,
+        carrier=carrier or None,
     )
     check_usable(profile)
     return profile
@@ -101,7 +126,7 @@ def _describe(profile: Profile) -> str:
     return (
         f"{profile.width}x{profile.height}, {profile.color_bits} bit/cell, "
         f"cell {profile.cell_size}px, {profile.fps} fps, repeat {profile.repeat}, "
-        f"fec {profile.nsym}"
+        f"fec {profile.nsym}" + (", carrier film (cell pairs)" if profile.carrier else "")
     )
 
 
@@ -134,14 +159,22 @@ def encode(
     fps: FpsOption = None,
     repeat: RepeatOption = None,
     fec: FecOption = None,
+    carrier: CarrierOption = None,
+    strength: StrengthOption = None,
     force: Annotated[bool, typer.Option("--force", help="Overwrite an existing OUTPUT.")] = False,
     no_verify: Annotated[
         bool, typer.Option("--no-verify", help="Skip decoding the result to check it.")
     ] = False,
 ) -> None:
     """Turn a file into an mp4 video (the video is checked by decoding it again)."""
-    profile = _profile(preset, color, cell_size, resolution, fps, repeat, fec)
-    check_encode_paths(source, target, force)
+    if strength is not None and carrier is None:
+        raise InputError("--strength works only with --carrier")
+    film = None
+    if carrier is not None:
+        film = Carrier(carrier, DEFAULT_STRENGTH if strength is None else strength)
+        check_strength(film.strength)
+    profile = _profile(preset, color, cell_size, resolution, fps, repeat, fec, film is not None)
+    check_encode_paths(source, target, force, carrier)
     size = source.stat().st_size
     estimate = plan(profile, size)
     typer.echo(
@@ -149,7 +182,7 @@ def encode(
         f"{estimate.data_frames} data frames, {estimate.video_frames} video frames, "
         f"about {estimate.duration_seconds:.1f} s"
     )
-    _transcoder(context).encode(source, target, profile, not no_verify)
+    _transcoder(context).encode(source, target, profile, not no_verify, carrier=film)
     typer.echo(f"Done: {target}")
 
 
@@ -196,9 +229,10 @@ def info(
     fps: FpsOption = None,
     repeat: RepeatOption = None,
     fec: FecOption = None,
+    carrier: CarrierOption = None,
 ) -> None:
     """Show how big the video for a file would be (estimate, nothing is written)."""
-    profile = _profile(preset, color, cell_size, resolution, fps, repeat, fec)
+    profile = _profile(preset, color, cell_size, resolution, fps, repeat, fec, carrier is not None)
     if not source.exists():
         raise InputError(f"file not found: {source}")
     if not source.is_file():

@@ -28,3 +28,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 012 | 2026-11-13 | Stream: spec draft 05 (BOOT, META, DATA), waiting for review | Carlo (with Claude) | – |
 | 013 | 2026-11-13 | Stream: implementation and tests (records + codec/stream.py) | Carlo (with Claude) | – |
 | 014 | 2026-11-13 | Video adapter (PyAV) and real encode/decode/verify | Marco (with Claude) | – |
+| 015 | 2026-11-13 | Carrier film (`--carrier`): cell pairs on a film | Marco (with Claude) | – |

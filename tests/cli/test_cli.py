@@ -4,6 +4,7 @@ import pytest
 from typer.testing import CliRunner
 
 from vidstore.cli.app import app
+from vidstore.cli.pipeline import Carrier
 from vidstore.domain.capacity import payload_per_frame, plan
 from vidstore.domain.errors import VidstoreError
 from vidstore.domain.profiles import PRESETS, Profile
@@ -16,11 +17,20 @@ class FakeTranscoder:
 
     def __init__(self, *, matches: bool = True, error: VidstoreError | None = None) -> None:
         self.calls: list[tuple[str, tuple[object, ...]]] = []
+        self.carriers: list[Carrier | None] = []  # Spec 07: port parameter, recorded separately
         self.matches = matches
         self.error = error
 
-    def encode(self, source: Path, target: Path, profile: Profile, verify: bool) -> None:
+    def encode(
+        self,
+        source: Path,
+        target: Path,
+        profile: Profile,
+        verify: bool,
+        carrier: Carrier | None = None,
+    ) -> None:
         self.calls.append(("encode", (source, target, profile, verify)))
+        self.carriers.append(carrier)
         if self.error:
             raise self.error
 

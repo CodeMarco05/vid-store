@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader) und `cli/transcoder.py` (echte Umwandlung). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader, Trägerfilm-Quelle), `codec/carrier.py` (Zellpaare) und `cli/transcoder.py` (echte Umwandlung). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
 
@@ -99,7 +99,7 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 | `chunking.py` | Stream in gleich große Chunks zerlegen und prüfend zusammensetzen (lazy, konstanter Speicher) | Protokoll `Chunker` (`FixedSizeChunker`) | `docs/specs/01-chunking-und-framing.md` |
 | `header.py` | Block fester Größe: `Sync 0xA5 · Typ · Index u32 · Länge u32 · CRC32 · Nutzdaten · 0x00-Auffüllung` (14 Byte Header, Big-Endian) | Funktionen `pack`/`unpack` (nur `Message`) | Spec 01 |
 | `fec.py` | Reed-Solomon, `nsym` Paritätsbytes je Block (Standard 32 → korrigiert 16 Byte/Block), Blöcke gleichmäßig verteilt und byteweise **verschränkt**; ein Burst von `n·nsym/2` Byte wird korrigiert | Protokoll `ErrorCorrector` (`ReedSolomonCorrector`) | `docs/specs/02-fehlerkorrektur.md` |
-| `records.py` | BOOT-Datensatz (feste 13 Byte: Version, Profil, Anzahl META-Bilder) und META-Datensatz (msgspec/msgpack: Name, Größe, sha256) mit Prüfung, `file_info` (sha256 blockweise) | – | `docs/specs/05-strom.md` |
+| `records.py` | BOOT-Datensatz (feste 13 Byte: Version, Profil, Anzahl META-Bilder, Flag-Byte mit Trägerbit) und META-Datensatz (msgspec/msgpack: Name, Größe, sha256) mit Prüfung, `file_info` (sha256 blockweise) | – | `docs/specs/05-strom.md` |
 | `errors.py` | `VidstoreError` mit `InvalidParameterError`, `ChunkSequenceError`, `FrameError`, `FecError`, `StreamError`, `VideoError` | – | – |
 
 **Mehrstufiger Schutz gegen falsche Daten:** Reed-Solomon repariert oder scheitert laut (`FecError`); in seltenen Fällen kann es über dem Limit fehlkorrigieren, das fängt die CRC32 der Nachricht ab; ein leeres/weißes Bild fängt das Sync-Byte ab; am Ende prüft die Pipeline sha256 der ganzen Datei. Test `test_heavy_random_damage_never_yields_a_wrong_message` sichert die Kette ab.
@@ -127,6 +127,12 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - `VideoTranscoder` setzt den Port `Transcoder` um: Encode = `file_info` → Strom → `<ziel>.part` → Selbstprüfung (Decode + sha256) → `os.replace`; Decode = Teildatei im Zielordner → Prüfung → `os.replace`; ohne OUTPUT gespeicherter Name im aktuellen Ordner, nie überschreiben. Bei jedem Fehler wird die Teildatei gelöscht, ein altes Ziel bleibt.
 - Writer/Reader werden hineingereicht: Fehlerfälle (Schreibfehler, verfälschtes Video) sind ohne echtes Video testbar.
 - Messung (MacBook, 10 Kerne, ein Prozess): 1 MB mit `bw-hd` ≈ 17 s Encode inkl. Selbstprüfung, ≈ 7 s Decode. Profil: ca. 60 % Reed-Solomon (reines Python), 20 % x264, 20 % numpy. Beschleunigung ist Story 11.
+
+## Trägerfilm (implementiert, `codec/carrier.py`, `video/carrier.py`)
+
+- Zwei waagerecht benachbarte Innenzellen tragen ein Symbol: je Kanal `Mitte` = Paarmittel des Films (begrenzt auf `[s, 255 − s]`), links `Mitte ± s`, rechts `Mitte ∓ s`. Lesen: `links − rechts > 0`, ohne Film. 1 Bit (alle Kanäle) oder 3 Bit (je Kanal); Grau verboten. Kapazität: `(cols // 2) · rows` Symbole (`capacity.symbol_count`).
+- `video/carrier.py` liefert den Film endlos: Cover-Skalierung + mittiger Zuschnitt, Abbildung nach Zeitstempel (exakt mit `Fraction`), Schleife. Jede `repeat`-Kopie liegt auf dem nächsten Filmbild; BOOT bleibt reines S/W.
+- BOOT: Flag-Byte Bit 0 = Träger; die Stärke wird nicht gespeichert (beim Lesen unnötig).
 
 ## CLI (implementiert, `cli/`)
 
@@ -180,6 +186,9 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Video-Adapter als zwei Funktionen (`write_video`, `read_video`), in `VideoTranscoder` hineingereicht; `video` kennt keine Raster/Ströme (import-linter) | austauschbar und ohne echtes Video testbar; Adapter bleibt dünn | Klassen mit Protokoll; feste Kopplung |
 | 2026-11-13 | Teildatei beim Decode im Zielordner, ohne OUTPUT nie überschreiben | `os.replace` ist nur im selben Dateisystem atomar (Test, durch Mutationsprobe ergänzt); `force` fehlt im Port | Teildatei im Temp-Ordner; `force` an den Port durchreichen |
 | 2026-11-13 | Platzhalter `UnavailableTranscoder` und `NotImplementedYetError` entfernt, CLI nutzt `VideoTranscoder` | Spec-03-Verhalten "not implemented yet" durch Spec 06 abgelöst; der zugehörige Test wurde wegen der Spec-Änderung ersetzt | Platzhalter behalten (toter Code) |
+| 2026-11-13 | Trägerfilm auf unserem bestehenden Format statt Marcos vollständiger Formatbeschreibung (`VST1`, Typ 0/1/2, gleich große FEC-Blöcke, `veryfast`) | Teamentscheidung (Marco) auf Rückfrage des Agenten: Specs 01–05 bleiben stabil, Schritt bleibt prüfbar; Abweichungen in Spec 07 aufgelistet | Format komplett an die Beschreibung anpassen |
+| 2026-11-13 | Auflösungssuche/Rückskalierung nicht zusammen mit dem Trägerfilm | Teamentscheidung (Marco): eigener kleiner Schritt (Story 8) | beides in einem Schritt |
+| 2026-11-13 | Trägerflag im bisher reservierten BOOT-Byte, Stärke nicht gespeichert, Schachbrett-Rand bleibt | Format bleibt 13 Byte / Version 1; Decoder braucht die Stärke nicht; Rand für spätere Ausrichtung | Feld + Version 2; Stärke wie in der Beschreibung speichern; Film bis zum Rand |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

@@ -74,7 +74,8 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 - Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
-- Specs 01–06 (chunking, error correction, CLI, raster, stream, video/pipeline) are implemented but still unapproved by both members.
+- Specs 01–07 (chunking, error correction, CLI, raster, stream, video/pipeline, carrier film) are implemented but still unapproved by both members.
+- Next agreed step: resolution search / rescaling on decode (Story 8, team decision to keep it separate from the carrier).
 - MVP path left: Story 6 (real platform re-encoding test), persistent-data criterion; speed-up (Story 11) only after measuring (Reed-Solomon in pure Python dominates).
 - First CI pipeline run on the server not yet observed.
 - Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).

@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from vidstore.cli.pipeline import Carrier
 from vidstore.cli.transcoder import VideoTranscoder
 from vidstore.domain.errors import InputError, InvalidParameterError, StreamError, VideoError
 from vidstore.domain.profiles import Profile
@@ -112,6 +113,18 @@ def test_part_file_must_not_be_the_input(tmp_path: Path) -> None:
     with pytest.raises(InputError, match="input"):
         VideoTranscoder().encode(source, tmp_path / "v.mp4", SMALL, verify=True)
     assert source.read_bytes() == b"precious"
+
+
+def test_part_file_must_not_be_the_carrier_film(tmp_path: Path, source: Path) -> None:
+    film = tmp_path / "v.mp4.part"
+    write_video([np.full((320, 480, 3), 90, np.uint8)] * 3, film, fps=30)
+    before = film.read_bytes()
+    carrier_profile = Profile(width=480, height=320, cell_size=8, carrier=True)
+    with pytest.raises(InputError, match="input"):
+        VideoTranscoder().encode(
+            source, tmp_path / "v.mp4", carrier_profile, verify=True, carrier=Carrier(film, 32)
+        )
+    assert film.read_bytes() == before
 
 
 # --- decode --------------------------------------------------------------------------------

@@ -82,3 +82,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** `vidstore encode`/`decode`/`verify` funktionieren erstmals wirklich (H.264, CRF 18), bitgenau für 1, 2 und 3 Bit; `.part` + atomares Umbenennen, Selbstprüfung. 1 MB: ≈ 17 s Encode inkl. Prüfung, ≈ 7 s Decode.
 - **Entscheidung:** übernommen. Ein alter CLI-Test ("not implemented yet") wurde bewusst ersetzt, weil sich die Spec geändert hat, nicht um grün zu werden. Gemerkt durch Mutationsprobe: Ort der Decode-Teildatei war ungetestet, und der erste neue Test dafür war selbst zu schwach. Parallelisierung nur beantwortet, nicht gebaut.
 - **Nächstes Mal:** Story 6 (echte Neukodierung) vor jeder Beschleunigung; Spec 06 gemeinsam prüfen.
+
+### 2026-11-13 – Trägerfilm: Format behalten statt umschreiben
+- **Autor:** Marco Brandt
+- **Story / Commit / MR:** Story 10, Spec 07 (ändert Spec 05); Commit siehe Git-Verlauf. Eintrag: `project-course/entries/015-traegerfilm.md`
+- **An den Agenten gegeben:** Auftrag "Umwandlung mit Trägerfilm" plus eine vollständige technische Formatbeschreibung (Pipeline, BOOT `VST1`, FEC, Trägermodus, Auflösungssuche, Presets). Modus Agent, Claude Opus 5.5.
+- **Ergebnis:** Der Agent fragte zuerst nach, weil die Beschreibung in mehreren Punkten von unserem umgesetzten Format abweicht. Ich habe entschieden: nur den Trägerfilm auf unserem Format bauen, die Auflösungssuche später als eigenen Schritt. Danach `--carrier`/`--strength`, Zellpaare, Film als endlose Quelle; bitgenau über echtes mp4 für 1 und 3 Bit. Sichtprüfung: der Film bleibt erkennbar.
+- **Entscheidung:** angepasst – bewusst **nicht** die ganze mitgegebene Beschreibung umgesetzt (Specs 01–05 bleiben stabil, Schritt bleibt prüfbar); Abweichungen in Spec 07 aufgelistet. Gemerkt durch: Rückfrage des Agenten vor dem Bauen. Mutationsprobe fand drei Testlücken (u. a. gegenläufige Artefakte an Zellkanten).
+- **Nächstes Mal:** mit echtem Film und Plattform-Neukodierung prüfen (Story 6); Schachbrett-Rand im Trägermodus im Team besprechen.

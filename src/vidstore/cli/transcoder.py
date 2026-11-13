@@ -11,11 +11,13 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Protocol
 
+from vidstore.cli.pipeline import Carrier
 from vidstore.codec.grid import Image
 from vidstore.codec.stream import decode_frames, encode_frames
 from vidstore.domain.errors import InputError, StreamError
-from vidstore.domain.profiles import Profile
+from vidstore.domain.profiles import DEFAULT_STRENGTH, Profile
 from vidstore.domain.records import FileInfo, file_info
+from vidstore.video.carrier import carrier_frames
 from vidstore.video.reader import read_video
 from vidstore.video.writer import write_video
 
@@ -43,14 +45,27 @@ class VideoTranscoder:
         self.writer = writer
         self.reader = reader
 
-    def encode(self, source: Path, target: Path, profile: Profile, verify: bool) -> None:
+    def encode(
+        self,
+        source: Path,
+        target: Path,
+        profile: Profile,
+        verify: bool,
+        carrier: Carrier | None = None,
+    ) -> None:
         part = target.with_name(target.name + ".part")
-        if part.exists() and _same_file(part, source):
-            raise InputError(f"the temporary file {part} would overwrite the input file")
+        protected = [source] + ([carrier.path] if carrier else [])
+        if part.exists() and any(_same_file(part, path) for path in protected):
+            raise InputError(f"the temporary file {part} would overwrite an input file")
         try:
             with source.open("rb") as handle:
                 info = file_info(handle, source.name)
-                self.writer(encode_frames(handle, info, profile), part, profile.fps)
+                film, strength = None, DEFAULT_STRENGTH
+                if carrier is not None:
+                    w, h, fps = profile.width, profile.height, profile.fps
+                    film, strength = carrier_frames(carrier.path, w, h, fps), carrier.strength
+                frames = encode_frames(handle, info, profile, film, strength)
+                self.writer(frames, part, profile.fps)
             if verify:
                 self._self_check(part, info)
             os.replace(part, target)

@@ -4,6 +4,7 @@ The real conversion (``cli/transcoder.py``, codec + video) plugs in through ``Tr
 tests replace it with a fake. Specs: docs/specs/03-cli.md, docs/specs/06-video-und-pipeline.md
 """
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -11,10 +12,25 @@ from vidstore.domain.errors import InputError
 from vidstore.domain.profiles import Profile
 
 
+@dataclass(frozen=True)
+class Carrier:
+    """Film to draw the data onto (spec 07) and how strongly the cell pairs differ."""
+
+    path: Path
+    strength: int
+
+
 class Transcoder(Protocol):
     """Port for the actual file <-> video conversion (replaceable, faked in tests)."""
 
-    def encode(self, source: Path, target: Path, profile: Profile, verify: bool) -> None: ...
+    def encode(
+        self,
+        source: Path,
+        target: Path,
+        profile: Profile,
+        verify: bool,
+        carrier: Carrier | None = None,
+    ) -> None: ...
 
     def decode(self, video: Path, target: Path | None) -> Path:
         """Restore the file; ``target`` is None to use the stored file name. Returns the path."""
@@ -44,13 +60,20 @@ def _check_output(target: Path, force: bool) -> None:
         raise InputError(f"output already exists: {target} (use --force to overwrite)")
 
 
-def check_encode_paths(source: Path, target: Path, force: bool) -> None:
-    """Validate before any work. An input file is never overwritten, not even with --force."""
+def check_encode_paths(
+    source: Path, target: Path, force: bool, carrier: Path | None = None
+) -> None:
+    """Validate before any work. Input and carrier film are never overwritten, not even with
+    --force."""
     _require_file(source, "input file")
+    if carrier is not None:
+        _require_file(carrier, "carrier film")
     if target.suffix.lower() != ".mp4":
         raise InputError(f"output must end in .mp4 (arguments swapped?): {target}")
     if _same_file(source, target):
         raise InputError(f"output must not be the input file: {target}")
+    if carrier is not None and _same_file(carrier, target):
+        raise InputError(f"output must not be the carrier film: {target}")
     _check_output(target, force)
 
 
