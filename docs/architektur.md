@@ -78,7 +78,7 @@ tests/     domain/ codec/ video/ cli/        (spiegelt src)
 
 Regeln: eine passende Bibliothek je Aufgabe, nichts ohne Grund hinzufügen. Jede neue Abhängigkeit wird vor der Aufnahme geprüft (existiert, nötig, aktuell, Lizenz). Versionen werden beim Anlegen des Projekts gegen die aktuelle Dokumentation geprüft, nicht aus dem Gedächtnis des Agenten übernommen.
 
-### Befehle (werden im Walking Skeleton angelegt)
+### Befehle (im Walking Skeleton angelegt, siehe `justfile`)
 | Zweck | Befehl |
 |---|---|
 | Einrichten | `just setup` (`uv sync`) |

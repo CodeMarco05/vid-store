@@ -17,3 +17,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 001 | 2026-11-13 | Project setup: agent files, docs skeleton, project-course | Marco (with Claude) | – |
 | 002 | 2026-11-13 | Briefing from discarded first attempt (`docs/projekt-briefing.md`) | Marco (with Claude) | – |
 | 003 | 2026-11-13 | Architecture and tech stack filled out | Carlo (with Claude) | – |
+| 004 | 2026-11-13 | Base project with uv, hello world, tests, justfile | Carlo (with Claude) | – |

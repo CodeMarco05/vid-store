@@ -1,0 +1,58 @@
+[project]
+name = "vidstore"
+version = "0.1.0"
+description = "Store any file as an mp4 video of pixel grids and restore it."
+authors = [
+    { name = "Marco Brandt", email = "20681@nordakademie.de" },
+    { name = "Carlo Derouaux", email = "20874@nordakademie.de" },
+]
+requires-python = ">=3.13"
+dependencies = [
+    "typer>=0.29.1",
+]
+
+[project.scripts]
+vidstore = "vidstore.cli.app:app"
+
+[build-system]
+requires = ["uv_build>=0.11.14,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.16",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.5",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: tests that run real video encoding/decoding"]
+
+[tool.importlinter]
+root_package = "vidstore"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "domain is pure (no codec, video or cli imports)"
+type = "forbidden"
+source_modules = ["vidstore.domain"]
+forbidden_modules = ["vidstore.codec", "vidstore.video", "vidstore.cli"]
+
+[[tool.importlinter.contracts]]
+name = "only the video adapter imports PyAV"
+type = "forbidden"
+source_modules = ["vidstore.domain", "vidstore.codec", "vidstore.cli"]
+forbidden_modules = ["av"]
+allow_indirect_imports = true

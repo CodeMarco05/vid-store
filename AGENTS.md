@@ -24,7 +24,7 @@ src/    tests/            (stack TBD)
 
 ## Commands
 Stack (see `docs/architektur.md`): Python 3.13, uv, just, Typer, numpy, PyAV (bundled ffmpeg), reedsolo, msgspec; pytest/Hypothesis, ruff, mypy, import-linter.
-Planned (created in the walking skeleton): `just setup`, `just check` (the one check command: lint+types+architecture+fast tests), `just test-all`, `uv run vidstore ...`. Keep README and CI identical.
+Available now: `just setup`, `just check` (the one check command: lint+types+architecture+fast tests), `just test-all`, `just fmt`, `uv run vidstore ...`. Keep README and CI identical.
 
 ## Architecture rules (adapt to stack once chosen)
 - Domain logic is pure and independent of web and DB.
