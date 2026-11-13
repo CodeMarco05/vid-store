@@ -15,3 +15,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | Nr | Date | Title | Author | Commit |
 |---|---|---|---|---|
 | 001 | 2026-11-13 | Project setup: agent files, docs skeleton, project-course | Marco (with Claude) | – |
+| 002 | 2026-11-13 | Briefing from discarded first attempt (`docs/projekt-briefing.md`) | Marco (with Claude) | – |

@@ -9,7 +9,7 @@ Grading: 60 % software project · 30 % documentation with AI reflection (incl. `
 **Core principle:** the human stays responsible for architecture, specification and acceptance. You propose; the team decides. Never present "the AI did it" as justification.
 
 ## What we build
-**Project idea: TBD – the user will provide it.** Until then do not invent one. Any idea must have:
+**Candidate idea: `vidstore` (file <-> mp4 video of pixel grids, survives re-encoding). Not yet confirmed by the team.** Full briefing (concept, layers, what lives where, flows, CLI, rules, story order, lessons, open decisions): **`docs/projekt-briefing.md` – read it first.** An earlier attempt at this idea was discarded after feedback; its code/history is deliberately NOT in this repo and must not be copied. Do not start implementing before the team confirms the idea and the persistent-data question (briefing §9). Any idea must have:
 1. Persistent data (e.g. SQLite)
 2. ≥ 3 testable business rules with edge cases
 3. Runs locally: build, test and start with one documented command
@@ -44,6 +44,6 @@ The diary needs: 2–3 entries/week, author per entry, commit reference, at leas
 - Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
-- Project idea, team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
+- Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.
 - Submission deadline for week 5: check Moodle.

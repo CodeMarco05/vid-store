@@ -4,7 +4,7 @@ Tool-independent instructions for any coding agent in this repo. Keep short. Har
 Full course requirements: `requirements.md`. Claude-specific context: `CLAUDE.md`.
 
 ## Project
-WP057 "Software mit KI entwickeln" – portfolio exam. Team of two. **Project idea: TBD** (see `docs/steckbrief.md`).
+WP057 "Software mit KI entwickeln" – portfolio exam. Team of two. **Candidate idea: vidstore (unconfirmed)** – read `docs/projekt-briefing.md` for concept, layers, flows, rules and lessons.
 The human owns architecture, specification and acceptance. The agent proposes, the team decides.
 
 ## Structure
@@ -13,6 +13,7 @@ README.md                 run/test commands + Definition of Done
 AGENTS.md / CLAUDE.md     agent instructions
 requirements.md           consolidated course requirements
 docs/
+  projekt-briefing.md       project knowledge base for agent sessions
   steckbrief.md  backlog.md  architektur.md  tagebuch.md
   specs/<Nr>-<kurzname>.md   one spec per story
   adr/NNN-*.md               optional decision records
