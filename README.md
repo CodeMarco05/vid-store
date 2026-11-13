@@ -5,7 +5,7 @@ Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wied
 Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md).
 
 ## Voraussetzungen
-[uv](https://docs.astral.sh/uv/) und [just](https://just.systems/). Python 3.13 installiert uv bei Bedarf selbst.
+[uv](https://docs.astral.sh/uv/) und [just](https://just.systems/). Python 3.13 installiert uv bei Bedarf selbst. Für die langsamen Kompressionstests (`just test-all`) zusätzlich die `ffmpeg`-CLI (z. B. `brew install ffmpeg`); das Programm selbst braucht sie nicht, PyAV bringt ffmpeg mit.
 
 ## Befehle
 | Zweck | Befehl |

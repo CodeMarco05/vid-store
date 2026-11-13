@@ -8,6 +8,10 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "av>=19.0.2",
+    "msgspec>=0.22.0",
+    "numpy>=2.5.4",
+    "reedsolo>=1.7.0",
     "typer>=0.29.1",
 ]
 
@@ -20,9 +24,11 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.170.15",
     "import-linter>=2.16",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
 ]
 
@@ -56,3 +62,7 @@ type = "forbidden"
 source_modules = ["vidstore.domain", "vidstore.codec", "vidstore.cli"]
 forbidden_modules = ["av"]
 allow_indirect_imports = true
+
+[[tool.mypy.overrides]]
+module = ["reedsolo"]
+ignore_missing_imports = true
