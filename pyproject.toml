@@ -51,10 +51,22 @@ root_package = "vidstore"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "domain is pure (no codec, video or cli imports)"
+name = "domain is pure (no codec, video, service or cli imports)"
 type = "forbidden"
 source_modules = ["vidstore.domain"]
-forbidden_modules = ["vidstore.codec", "vidstore.video", "vidstore.cli"]
+forbidden_modules = ["vidstore.codec", "vidstore.video", "vidstore.service", "vidstore.cli"]
+
+[[tool.importlinter.contracts]]
+name = "codec and video know nothing about the use cases or user interfaces"
+type = "forbidden"
+source_modules = ["vidstore.codec", "vidstore.video"]
+forbidden_modules = ["vidstore.service", "vidstore.cli"]
+
+[[tool.importlinter.contracts]]
+name = "service does not import a user interface"
+type = "forbidden"
+source_modules = ["vidstore.service"]
+forbidden_modules = ["vidstore.cli"]
 
 [[tool.importlinter.contracts]]
 name = "video adapter only moves images (no codec or cli imports)"
@@ -65,7 +77,7 @@ forbidden_modules = ["vidstore.codec", "vidstore.cli"]
 [[tool.importlinter.contracts]]
 name = "only the video adapter imports PyAV"
 type = "forbidden"
-source_modules = ["vidstore.domain", "vidstore.codec", "vidstore.cli"]
+source_modules = ["vidstore.domain", "vidstore.codec", "vidstore.service", "vidstore.cli"]
 forbidden_modules = ["av"]
 allow_indirect_imports = true
 

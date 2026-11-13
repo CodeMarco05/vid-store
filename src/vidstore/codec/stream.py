@@ -9,7 +9,7 @@ No video: images are numpy arrays. Spec: docs/specs/05-strom.md
 """
 
 import hashlib
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import islice, repeat
@@ -112,6 +112,14 @@ def _check_boot_fits(width: int, height: int) -> Profile:
 # --- encode --------------------------------------------------------------------------------
 
 
+def frame_count(info: FileInfo, profile: Profile) -> int:
+    """Exact number of images ``encode_frames`` yields for this file and profile."""
+    payload = payload_per_frame(profile)
+    meta_frames = chunk_count(len(pack_meta(info)), payload)
+    data_frames = chunk_count(info.size, payload)
+    return (BOOT_COPIES + meta_frames + data_frames) * profile.repeat
+
+
 def encode_frames(
     source: BinaryIO,
     info: FileInfo,
@@ -193,15 +201,43 @@ def _encode(
 # --- decode --------------------------------------------------------------------------------
 
 
-def decode_frames(images: Iterable[Image], sink: BinaryIO) -> FileInfo:
+Progress = Callable[[int, int | None], None]  # (frames read, expected frames or None)
+
+
+class _Counter:
+    """Counts frames as they are read; the total becomes known after the metadata."""
+
+    def __init__(self, progress: Progress | None) -> None:
+        self.progress = progress
+        self.done = 0
+        self.total: int | None = None
+
+    def wrap(self, images: Iterable[Image]) -> Iterator[Image]:
+        for image in images:
+            self.done += 1
+            if self.progress is not None:
+                shown = self.done if self.total is None else min(self.done, self.total)
+                self.progress(shown, self.total)
+            yield image
+
+    def set_total(self, total: int) -> None:
+        self.total = total
+
+
+def decode_frames(
+    images: Iterable[Image], sink: BinaryIO, progress: Progress | None = None
+) -> FileInfo:
     """Write the stored file to ``sink`` and return its checked metadata.
 
     Raises ``StreamError`` unless every data frame was read and size and sha256 match.
     Bytes already written to ``sink`` are then invalid; the caller discards them.
+    ``progress(done, total)`` is called for every frame read; ``total`` is ``None`` until
+    the metadata frames are complete, and ``done`` never exceeds it.
     """
-    frames = iter(images)
+    counter = _Counter(progress)
+    frames = counter.wrap(images)
     boot, delivered = _find_boot(frames)
-    return _Decoder(boot, sink, delivered).run(frames)
+    return _Decoder(boot, sink, delivered, counter.set_total).run(frames)
 
 
 @lru_cache(maxsize=4)
@@ -262,7 +298,14 @@ def _missing_message(missing: list[int], total: int) -> str:
 class _Decoder:
     """Accepts messages in stream order. Position: META i -> i, DATA j -> meta_count + j."""
 
-    def __init__(self, boot: BootRecord, sink: BinaryIO, delivered: tuple[int, ...]) -> None:
+    def __init__(
+        self,
+        boot: BootRecord,
+        sink: BinaryIO,
+        delivered: tuple[int, ...],
+        on_total: Callable[[int], None],
+    ) -> None:
+        self.on_total = on_total
         self.profile = boot.profile
         self.fixed = boot_profile(self.profile.width, self.profile.height)
         self.shape = (self.profile.height, self.profile.width, 3)  # stored (original) size
@@ -331,6 +374,8 @@ class _Decoder:
         if message.index == self.meta_count - 1:
             self.info = unpack_meta(b"".join(self.meta_parts))
             self.data_count = chunk_count(self.info.size, self.payload)
+            frames = BOOT_COPIES + self.meta_count + self.data_count
+            self.on_total(frames * self.profile.repeat)
 
     def _take_data(self, message: Message) -> None:
         assert self.info is not None  # positions guarantee META came first

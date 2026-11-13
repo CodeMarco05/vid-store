@@ -6,10 +6,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from vidstore.cli.pipeline import Carrier
-from vidstore.cli.transcoder import VideoTranscoder
 from vidstore.domain.errors import InputError, InvalidParameterError, StreamError, VideoError
 from vidstore.domain.profiles import Profile
+from vidstore.service.pipeline import Carrier
+from vidstore.service.transcoder import VideoTranscoder
 from vidstore.video.reader import read_video
 from vidstore.video.writer import write_video
 

@@ -8,14 +8,6 @@ from typing import Annotated
 
 import typer
 
-from vidstore.cli.pipeline import (
-    Carrier,
-    Transcoder,
-    check_decode_paths,
-    check_encode_paths,
-    check_verify_paths,
-)
-from vidstore.cli.transcoder import VideoTranscoder
 from vidstore.domain.capacity import check_usable, payload_per_frame, plan
 from vidstore.domain.errors import InputError, VidstoreError
 from vidstore.domain.profiles import (
@@ -29,6 +21,14 @@ from vidstore.domain.profiles import (
     parse_resolution,
     resolve_profile,
 )
+from vidstore.service.pipeline import (
+    Carrier,
+    Transcoder,
+    check_decode_paths,
+    check_encode_paths,
+    check_verify_paths,
+)
+from vidstore.service.transcoder import VideoTranscoder
 
 app = typer.Typer(
     help="Store any file as an mp4 video of pixel grids and restore it bit-exactly.",

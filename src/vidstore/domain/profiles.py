@@ -18,6 +18,18 @@ def _check_even(name: str, value: int) -> None:
         raise InvalidParameterError(f"{name} must be an even number (video format), got {value}")
 
 
+# Allowed ranges (inclusive), used for validation and shown in the CLI help and web UI.
+LIMITS: dict[str, tuple[int, int]] = {
+    "color_bits": (1, 3),
+    "cell_size": (4, 64),
+    "width": (64, 7680),
+    "height": (64, 4320),
+    "fps": (1, 60),
+    "repeat": (1, 10),
+    "nsym": (2, 254),
+}
+
+
 @dataclass(frozen=True)
 class Profile:
     """How a file is drawn into video frames. Values are validated on creation."""
@@ -32,15 +44,15 @@ class Profile:
     carrier: bool = False  # data drawn as cell pairs on top of a film (spec 07)
 
     def __post_init__(self) -> None:
-        _check_range("color bits", self.color_bits, 1, 3)
-        _check_range("cell size", self.cell_size, 4, 64)
-        _check_range("width", self.width, 64, 7680)
-        _check_range("height", self.height, 64, 4320)
+        _check_range("color bits", self.color_bits, *LIMITS["color_bits"])
+        _check_range("cell size", self.cell_size, *LIMITS["cell_size"])
+        _check_range("width", self.width, *LIMITS["width"])
+        _check_range("height", self.height, *LIMITS["height"])
         _check_even("width", self.width)
         _check_even("height", self.height)
-        _check_range("fps", self.fps, 1, 60)
-        _check_range("repeat", self.repeat, 1, 10)
-        _check_range("fec (nsym)", self.nsym, 2, 254)
+        _check_range("fps", self.fps, *LIMITS["fps"])
+        _check_range("repeat", self.repeat, *LIMITS["repeat"])
+        _check_range("fec (nsym)", self.nsym, *LIMITS["nsym"])
         if self.carrier and self.color_bits == 2:
             raise InvalidParameterError(
                 "gray (2 bits per cell) does not work with a carrier film; use 1 or 3 bits"

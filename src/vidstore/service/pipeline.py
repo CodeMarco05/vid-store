@@ -1,6 +1,6 @@
-"""CLI use cases: path checks, output protection and the transcoder port.
+"""Use cases shared by the CLI and the web UI: path checks, output protection, transcoder port.
 
-The real conversion (``cli/transcoder.py``, codec + video) plugs in through ``Transcoder``;
+The real conversion (``service/transcoder.py``, codec + video) plugs in through ``Transcoder``;
 tests replace it with a fake. Specs: docs/specs/03-cli.md, docs/specs/06-video-und-pipeline.md
 """
 

@@ -8,9 +8,9 @@ from typer.testing import CliRunner
 
 from tests.cli.test_cli import FakeTranscoder
 from vidstore.cli.app import app
-from vidstore.cli.pipeline import Carrier
 from vidstore.domain.capacity import payload_per_frame
 from vidstore.domain.profiles import PRESETS, resolve_profile
+from vidstore.service.pipeline import Carrier
 from vidstore.video.writer import write_video
 
 runner = CliRunner()

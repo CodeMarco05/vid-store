@@ -4,10 +4,10 @@ import pytest
 from typer.testing import CliRunner
 
 from vidstore.cli.app import app
-from vidstore.cli.pipeline import Carrier
 from vidstore.domain.capacity import payload_per_frame, plan
 from vidstore.domain.errors import VidstoreError
 from vidstore.domain.profiles import PRESETS, Profile
+from vidstore.service.pipeline import Carrier
 
 runner = CliRunner()
 
