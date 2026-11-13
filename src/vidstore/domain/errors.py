@@ -16,3 +16,6 @@ class ChunkSequenceError(VidstoreError):
 class FrameError(VidstoreError):
     """A message block is damaged, truncated or not a vidstore message."""
 
+
+class FecError(VidstoreError):
+    """Error correction failed: damage exceeds what the code can repair, or bad length."""

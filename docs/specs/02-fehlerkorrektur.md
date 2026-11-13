@@ -1,6 +1,6 @@
 # Spec 02 – Fehlerkorrektur (Reed-Solomon)
 
-**Status: ENTWURF, nicht freigegeben, noch nicht implementiert.** Vom Agenten (Claude) im Auftrag von Marco Brandt entworfen; alle Detailentscheidungen wurden vom Agenten getroffen und stehen unter "Entscheidungen" zur Bestätigung durch das Team. Freigabe (Namen + Datum) fehlt.
+**Status: ENTWURF, nicht freigegeben; implementiert (`domain/fec.py`, `tests/domain/test_fec.py`, 44 Tests).** Vom Agenten (Claude) im Auftrag von Marco Brandt entworfen; alle Detailentscheidungen wurden vom Agenten getroffen und stehen unter "Entscheidungen" zur Bestätigung durch das Team. Freigabe (Namen + Datum) fehlt.
 
 ## Bezug
 Backlog: Story 2 · Kernfunktion: Datei übersteht verlustbehaftete Neu-Kodierung · Komponenten: nur `domain` (`fec.py`, `errors.py`). Baut auf Spec 01 auf (Nachrichtenblock mit CRC).
