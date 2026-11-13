@@ -50,3 +50,11 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Ergebnis:** `.gitlab-ci.yml` (Stufen `lint`, `test`, JUnit-Bericht, Docker-Runner mit Tag `build`), Rezept `just test-ci`. Die Befehle wurden in einer sauberen Kopie des letzten Commits mit frisch installiertem `uv`/`just` geprüft (102 Tests grün). Ein Lauf auf dem Server ist noch nicht erfolgt.
 - **Entscheidung:** übernommen; Docker- statt Shell-Runner begründet (siehe Entscheidungsprotokoll). Grenze: Die Server-Prüfung der Datei ging nicht (Token ohne API-Recht), also ist erst der erste Push der Beweis.
 - **Nächstes Mal:** Ersten Pipeline-Lauf auswerten; langsame Tests (ffmpeg) in CI entscheiden.
+
+### 2026-11-13 – CLI mit Befehlen, Optionen und Hilfe
+- **Autor:** Carlo Derouaux
+- **Story / Commit / MR:** Story 5 (und Teile von 4 und 7), Spec 03; Commit siehe Git-Verlauf. Eintrag: `project-course/entries/010-cli.md`
+- **An den Agenten gegeben:** "CLI mit korrekten Endpunkten und Hilfe für die normale Umwandlung implementieren". Modus Agent; Modellwechsel während des Schritts von Claude Sonnet 5.5 zu Claude Opus 5.5.
+- **Ergebnis:** `encode`, `decode`, `verify`, `info`, `presets`, `--version` mit Hilfe, Wertebereichen und Beispielen; Profile/Presets und Kapazitätsrechnung in der Domain; Ausgabeschutz (auch Symlink/`..`); 95 neue Tests, gesamt 197 grün; Mutationsprobe mit 10 eingebauten Fehlern: alle gefunden. Die eigentliche Umwandlung fehlt noch, die CLI sagt das offen ("not implemented yet").
+- **Entscheidung:** übernommen. Fehler des Agenten: Beim Umbenennen von Parametern per Textersatz wurde aus `profile.` ein `prosource.`; ruff fand eine Stelle, ein `diff` gegen die Sicherung zwei weitere in Ausgabetexten, die kein Test abdeckte. Zurück auf die Sicherung, Test ergänzt, Regel in `AGENTS.md`/`CLAUDE.md` aufgenommen.
+- **Nächstes Mal:** Raster/Codec (Story 3), damit `encode` wirklich arbeitet; Presets nach Messung festlegen.

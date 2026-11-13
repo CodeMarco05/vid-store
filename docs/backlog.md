@@ -29,14 +29,16 @@ Als Nutzer will ich, dass ein Block als Raster großer Zellen in ein Bild geschr
 ## Story 4 – Streaming und sichere Ausgabe
 Als Nutzer will ich sehr große Dateien verarbeiten, ohne dass Speicher oder halbe Ausgaben zum Problem werden.
 - [ ] Eingabe wird blockweise gelesen, ein Frame nach dem anderen (Test auf beschränkten Speicher)
-- [ ] Ausgabe über `.part` und atomares Umbenennen; Ausgabe nie = Eingabe, auch mit `--force`
+- [ ] Ausgabe über `.part` und atomares Umbenennen
+- [x] Ausgabe nie = Eingabe/Video, auch mit `--force` (Prüfung in `cli/pipeline.py`, Spec 03)
 - Spec: noch nicht angelegt
 
 ## Story 5 – Presets und Optionen
 Als Nutzer will ich Farbtiefe, Zellgröße, Auflösung, fps, Wiederholung und Fehlerkorrektur wählen oder ein Preset nehmen, damit ich Datenrate gegen Robustheit abwägen kann.
-- [ ] Presets `bw-hd` (Standard), `bw-4k`, `color-hd`, `youtube`; Optionen überschreiben das Preset
-- [ ] Ungültige Werte (Grenzwerte beidseitig) werden mit klarer Meldung abgelehnt; `info` zeigt Größe/Dauer vorab
-- Spec: noch nicht angelegt
+- [x] Presets `bw-hd` (Standard), `bw-4k`, `color-hd`, `youtube`; Optionen überschreiben das Preset
+- [x] Ungültige Werte (Grenzwerte beidseitig) werden mit klarer Meldung abgelehnt; `info` zeigt Größe/Dauer vorab
+- [ ] Umwandlung selbst (braucht Story 3 und 4); bis dahin meldet die CLI ehrlich "not implemented yet"
+- Spec: [`03-cli.md`](specs/03-cli.md) (Entwurf, Freigabe ausstehend; CLI-Befehle, Hilfe, Optionen, Ausgabeschutz)
 
 ## Story 6 – `youtube`-Preset und Robustheitstest
 Als Nutzer will ich ein Preset, das eine Plattform-Neukodierung übersteht.
@@ -47,7 +49,8 @@ Als Nutzer will ich ein Preset, das eine Plattform-Neukodierung übersteht.
 ## Story 7 – `verify`, `info`, Fortschritt, Fehlermeldungen
 Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
 - [ ] `verify DATEI VIDEO` vergleicht ohne Ausgabedatei
-- [ ] Fehlende Eingabe, vorhandene Ausgabe ohne `--force`, kein vidstore-Video: eigene Meldung und Exit 1
+- [x] Fehlende Eingabe, vorhandene Ausgabe ohne `--force`: eigene Meldung und Exit 1 (Spec 03); `verify`-Befehl und Hilfe stehen
+- [ ] Kein vidstore-Video, echter Vergleich (braucht den Decoder)
 
 ## ─── MVP-Linie (alles darüber bis Woche 8 fertig, darunter nur wenn Zeit bleibt) ───
 

@@ -1,0 +1,89 @@
+"""Profiles (cell size, resolution, colour depth, ...) and presets with validation.
+
+Pure and standalone: standard library only. Spec: docs/specs/03-cli.md
+"""
+
+from dataclasses import dataclass, replace
+
+from vidstore.domain.errors import InvalidParameterError
+
+
+def _check_range(name: str, value: int, low: int, high: int) -> None:
+    if not low <= value <= high:
+        raise InvalidParameterError(f"{name} must be between {low} and {high}, got {value}")
+
+
+def _check_even(name: str, value: int) -> None:
+    if value % 2:
+        raise InvalidParameterError(f"{name} must be an even number (video format), got {value}")
+
+
+@dataclass(frozen=True)
+class Profile:
+    """How a file is drawn into video frames. Values are validated on creation."""
+
+    color_bits: int = 1  # 1 = black/white, 2 = four grays, 3 = eight colours
+    cell_size: int = 8  # pixels per cell edge
+    width: int = 1920
+    height: int = 1080
+    fps: int = 30
+    repeat: int = 1  # each logical frame is shown this many times
+    nsym: int = 32  # Reed-Solomon parity bytes per block
+
+    def __post_init__(self) -> None:
+        _check_range("color bits", self.color_bits, 1, 3)
+        _check_range("cell size", self.cell_size, 4, 64)
+        _check_range("width", self.width, 64, 7680)
+        _check_range("height", self.height, 64, 4320)
+        _check_even("width", self.width)
+        _check_even("height", self.height)
+        _check_range("fps", self.fps, 1, 60)
+        _check_range("repeat", self.repeat, 1, 10)
+        _check_range("fec (nsym)", self.nsym, 2, 254)
+
+
+DEFAULT_PRESET = "bw-hd"
+
+PRESETS: dict[str, Profile] = {
+    "bw-hd": Profile(),
+    "bw-4k": Profile(width=3840, height=2160),
+    "color-hd": Profile(color_bits=3),
+    "youtube": Profile(cell_size=16, repeat=2, nsym=64),
+}
+
+
+def resolve_profile(
+    preset: str = DEFAULT_PRESET,
+    *,
+    color_bits: int | None = None,
+    cell_size: int | None = None,
+    width: int | None = None,
+    height: int | None = None,
+    fps: int | None = None,
+    repeat: int | None = None,
+    nsym: int | None = None,
+) -> Profile:
+    """Preset plus overrides; every given override replaces the preset's value."""
+    try:
+        base = PRESETS[preset]
+    except KeyError:
+        known = ", ".join(PRESETS)
+        raise InvalidParameterError(f"unknown preset '{preset}', choose one of: {known}") from None
+    overrides = {
+        "color_bits": color_bits,
+        "cell_size": cell_size,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "repeat": repeat,
+        "nsym": nsym,
+    }
+    return replace(base, **{k: v for k, v in overrides.items() if v is not None})
+
+
+def parse_resolution(text: str) -> tuple[int, int]:
+    """Parse ``WxH`` (e.g. ``1920x1080``)."""
+    parts = text.strip().lower().split("x")
+    if len(parts) != 2 or not all(part.isdecimal() for part in parts):
+        raise InvalidParameterError(f"resolution must look like WxH, e.g. 1920x1080, got '{text}'")
+    return int(parts[0]), int(parts[1])

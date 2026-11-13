@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert in `domain/`: `chunking.py`, `header.py`, `fec.py`, `errors.py`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). Noch offen: `codec/`, `video/`. Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad.
 
@@ -105,6 +105,12 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 
 **Größenableitung:** Der Codec liefert die Bytes je Bild `frame_bytes`; der Aufrufer rechnet `message_capacity = max_data_size(frame_bytes)` (Fehlerkorrektur), `chunk_size = payload_capacity(message_capacity)` (Header) und füllt Restbytes im Bild mit 0x00.
 
+## CLI (implementiert, `cli/`)
+
+- `app.py`: Typer-Befehle `encode`, `decode`, `verify`, `info`, `presets`, `--version`; jede Hilfe mit Wertebereichen und Beispiel. Erwartete Fehler (`VidstoreError`) werden zentral in `Error: …` auf stderr und Exit 1 übersetzt; Bedienfehler der CLI-Bibliothek Exit 2.
+- `pipeline.py`: Prüfungen vor jeder Arbeit (Eingabe vorhanden, Ausgabe `.mp4`, Ausgabe ≠ Eingabe/Video auch mit `--force`, auch über Symlink oder `..`; vorhandene Ausgabe nur mit `--force`) und der Port **`Transcoder`** (`encode`, `decode`, `verify`). Bis Codec und Video existieren, ist der Standard `UnavailableTranscoder` und meldet ehrlich "not implemented yet"; Tests nutzen einen Fake über `typer.Context.obj`.
+- Domain-Teile dafür: `profiles.py` (Profil, Presets, Grenzen, `parse_resolution`) und `capacity.py` (Nutzbytes je Bild: Raster mit einer Zelle Rand → Reed-Solomon → Header; Plan für Frames und Dauer).
+
 ## Querschnitt
 
 - **Fehlerbehandlung:** erwartbare Fehler sind eigene Klassen (`VidstoreError` + Unterklassen) in `domain/errors.py`; nur `cli` übersetzt sie in Meldung + Exit 1, kein Stacktrace. Kein leeres `except`.
@@ -140,6 +146,9 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-11-13 | Chunking, Nachricht und Fehlerkorrektur als drei unabhängige Module hinter Protokollen (`Chunker`, `ErrorCorrector`) | austauschbar und einzeln testbar; kein Modul kennt ein anderes | ein gemeinsamer Codec-Block |
 | 2026-11-13 | Fester 14-Byte-Header, Big-Endian, Index u32 | einfach, ausreichend (4 Mrd. Frames), keine Zusatzbibliothek | msgspec für jeden Frame (zu groß/langsam) |
 | 2026-11-13 | CI auf dem Docker-Runner (Tag `build`) mit Image `python:3.13-slim` statt Shell-Runner; `just` über PyPI-Paket `rust-just` | Docker-Runner ist aktiv und braucht keine Vorinstallation; Shell-Runner `#79` hängt von der Host-Installation ab, `#78` ist pausiert; kein Download von GitHub nötig | Shell-Runner; uv-Image von ghcr.io (Zugriff ungewiss) |
+| 2026-11-13 | CLI hängt über das Protokoll `Transcoder` an der Umwandlung; bis zur echten Pipeline meldet `UnavailableTranscoder` "not implemented yet" | CLI, Hilfe und Prüfungen sind jetzt fertig und testbar; nichts wird vorgetäuscht | CLI erst nach Codec/Video bauen; Platzhalter, der eine leere Datei schreibt (verworfen: täuscht Funktion vor) |
+| 2026-11-13 | Profil-Grenzen: Farbbits 1–3, Zelle 4–64, Breite 64–7680, Höhe 64–4320 (gerade), fps 1–60, Wiederholung 1–10, FEC 2–254; Presets `bw-hd` (Standard), `bw-4k`, `color-hd`, `youtube` | gerade Maße wegen yuv420p; Grenzen als Vorschlag, Presets endgültig nach Messung (Story 6) | Prüfung der Grenzen in Typer (`min`/`max`): würde Exit 2 und eine allgemeine Meldung liefern statt der Domain-Meldung |
+| 2026-11-13 | Platzhalter `hello` (+ `domain/greeting.py` und Tests) entfernt | war nur für das Walking Skeleton gedacht, durch echte Befehle ersetzt | behalten (toter Code) |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
 > Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).

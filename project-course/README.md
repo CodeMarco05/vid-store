@@ -23,3 +23,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 007 | 2026-11-13 | Error correction: decision (Reed-Solomon) and spec 02 | Marco (with Claude) | – |
 | 008 | 2026-11-13 | Error correction: implementation and tests | Carlo (with Claude) | – |
 | 009 | 2026-11-13 | GitLab CI pipeline on every push | Marco (with Claude) | – |
+| 010 | 2026-11-13 | CLI: commands, options, help, output protection | Carlo (with Claude) | – |

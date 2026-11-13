@@ -46,7 +46,7 @@ Jeder Arbeitsschritt (neue Funktion, Entscheidung, Setup) läuft so ab und endet
 2. **Spec zuerst:** `docs/specs/<Nr>-<kurzname>.md` entwerfen (Format: `docs/specs/_template.md`). Ohne Freigabe beider Mitglieder (Namen + Datum) bleibt sie "Entwurf"; wird trotzdem auf Wunsch implementiert, das offen in Spec, Backlog und Log vermerken.
 3. **Tests vor Code:** aus der Spec ableiten (Grenzwerte beidseitig, leere/ungültige Eingaben, erwartete Fehler, Property-Tests), rot sehen, dann implementieren. Nie Tests anpassen, um grün zu werden.
 4. **Implementieren:** klein, eigenständig, austauschbar (Protokoll statt feste Kopplung), Schichtregeln einhalten.
-5. **Prüfen:** `just check` (Lint, mypy strict, import-linter, Tests) muss grün sein. **Mutationsprobe:** mindestens 3–5 Fehler gezielt einbauen und bestätigen, dass die Tests sie finden; erst prüfen, dass die Änderung wirklich angewendet wurde (auf macOS kein `sed -i` ohne `''`; besser kleines Python-Skript), danach Original wiederherstellen.
+5. **Prüfen:** `just check` (Lint, mypy strict, import-linter, Tests) muss grün sein. **Mutationsprobe:** mindestens 3–5 Fehler gezielt einbauen und bestätigen, dass die Tests sie finden; erst prüfen, dass die Änderung wirklich angewendet wurde (auf macOS kein `sed -i` ohne `''`; besser kleines Python-Skript), danach Original wiederherstellen. **Code nie per blindem Textersatz umbauen** (Teilstrings treffen auch andere Namen, z. B. `file.` in `profile.`); danach immer gegen eine Sicherung `diff`en.
 6. **Docs aktualisieren (Checkliste unten), dann zurückmelden:** was gebaut, was entschieden, was offen, welche Fehler des Agenten.
 7. **Committen nur auf Ansage** (siehe Git-Regeln).
 
@@ -74,7 +74,7 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 - Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
-- Specs 01 (chunking/framing) and 02 (error correction) are implemented but still unapproved by both members.
+- Specs 01 (chunking/framing), 02 (error correction) and 03 (CLI) are implemented but still unapproved by both members.
 - First CI pipeline run on the server not yet observed.
 - Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.

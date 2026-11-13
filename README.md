@@ -1,6 +1,6 @@
 # vidstore
 
-Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wieder her (Projekt WP057 "Software mit KI entwickeln"). Status: Walking Skeleton (nur `hello`).
+Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wieder her (Projekt WP057 "Software mit KI entwickeln"). Status: CLI, Chunking, Frame-Header und Fehlerkorrektur fertig; die eigentliche Umwandlung (Raster, Video) fehlt noch, `encode`/`decode`/`verify` melden das.
 
 Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md).
 
@@ -11,12 +11,23 @@ Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md),
 | Zweck | Befehl |
 |---|---|
 | Einrichten | `just setup` |
-| Starten | `just run hello Ada` oder `uv run vidstore hello Ada` |
+| Starten | `uv run vidstore --help` oder `just run --help` |
 | Tests | `just test` (schnell), `just test-all` (alle) |
 | **Alles prüfen** (Lint, Typen, Architekturregeln, Tests – lokal wie in CI) | `just check` |
 | Formatieren | `just fmt` |
 
 `just` ohne Argument listet alle Befehle.
+
+## Benutzung
+```
+vidstore encode INPUT OUTPUT.mp4 [--preset bw-hd|bw-4k|color-hd|youtube] [--color 1-3] [--cell-size 4-64]
+                                 [--resolution WxH] [--fps 1-60] [--repeat 1-10] [--fec 2-254] [--force] [--no-verify]
+vidstore decode VIDEO [OUTPUT] [--force]
+vidstore verify FILE VIDEO
+vidstore info FILE [Profil-Optionen wie bei encode]     # Größe und Dauer vorab berechnen
+vidstore presets
+```
+`vidstore <befehl> --help` zeigt Details und ein Beispiel. Fehler erscheinen als `Error: …` mit Exit-Code 1. Eine Ausgabe überschreibt nie die Eingabe oder das Video, auch nicht mit `--force`.
 
 ## CI (GitLab)
 `.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Die langsamen Tests (`just test-all`, brauchen ffmpeg) laufen noch nicht in CI.

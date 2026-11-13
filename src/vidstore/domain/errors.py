@@ -19,3 +19,11 @@ class FrameError(VidstoreError):
 
 class FecError(VidstoreError):
     """Error correction failed: damage exceeds what the code can repair, or bad length."""
+
+
+class InputError(VidstoreError):
+    """A path or file given by the user cannot be used (missing, exists, same file, ...)."""
+
+
+class NotImplementedYetError(VidstoreError):
+    """The requested part of the pipeline is not implemented yet."""
