@@ -1,0 +1,18 @@
+"""Expected errors. Only the cli layer turns these into user messages."""
+
+
+class VidstoreError(Exception):
+    """Base class for all expected vidstore errors."""
+
+
+class InvalidParameterError(VidstoreError):
+    """A parameter is outside its valid range."""
+
+
+class ChunkSequenceError(VidstoreError):
+    """Chunks are missing, duplicated, out of order or have the wrong size."""
+
+
+class FrameError(VidstoreError):
+    """A message block is damaged, truncated or not a vidstore message."""
+
