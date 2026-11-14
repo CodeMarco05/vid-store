@@ -6,6 +6,7 @@ with a 4xx status, never a stack trace. Spec: docs/specs/09-weboberflaeche.md
 """
 
 import logging
+import mimetypes
 import re
 import time
 from collections.abc import Callable
@@ -39,6 +40,9 @@ from vidstore.web.jobs import Job, JobOutcome, JobRunner, Report, estimate_remai
 from vidstore.web.workspace import StoredFile, TooLargeError, UnknownFileError, Workspace
 
 STATIC = Path(__file__).parent / "static"
+
+# Minimal container images ship no system MIME table; register the font type explicitly.
+mimetypes.add_type("font/ttf", ".ttf")
 _MULTIPART_OVERHEAD = 64 * 1024
 _log = logging.getLogger(__name__)
 
