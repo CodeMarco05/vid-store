@@ -175,7 +175,7 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - **Korrektheit vor Geschwindigkeit:** lieber lauter Fehler als falsche Datei. Encode prüft sich selbst (Decode + sha256), Decode prüft vor dem Umbenennen.
 - **Datensicherheit:** Schreiben nach `<out>.part`, danach atomar `os.replace`. Ausgabe darf nie Eingabe, Träger oder zu dekodierendes Video sein, auch nicht mit `--force`.
 - **Speicher:** Streaming, konstanter Speicherbedarf unabhängig von der Dateigröße.
-- **Sicherheit:** keine Shell-Aufrufe mit Nutzereingaben, Eingaben validieren (Pfad, Wertebereiche), keine Secrets im Repo, keine ausführlichen Fehlermeldungen/Stacktraces für Nutzer.
+- **Sicherheit:** keine Shell-Aufrufe mit Nutzereingaben, Eingaben validieren (Pfad, Wertebereiche), keine Secrets im Repo, keine ausführlichen Fehlermeldungen/Stacktraces für Nutzer. **Messbefunde und offene Punkte (u. a. Decoder-Speicher bei manipulierten Videos): [`docs/sicherheit.md`](sicherheit.md).**
 - **Testbarkeit:** `domain` rein, damit ohne ffmpeg testbar; Round-Trips im Speicher (Hypothesis), echte mp4-Round-Trips und simulierte Plattformkompression als `slow`.
 
 ## Offene Punkte

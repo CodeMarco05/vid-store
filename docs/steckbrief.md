@@ -38,8 +38,10 @@ Technikinteressierte und Studierende, die Grenzen messen wollen: wie viele Bits 
 - Lizenz des in PyAV gebündelten ffmpeg/x264 vor Weitergabe eines Binaries klären.
 - Nutzungsbedingungen von Videoplattformen; Plattformen können Videos löschen oder neu kodieren.
 - Specs 01–10 sind umgesetzt, aber noch nicht von beiden Teammitgliedern freigegeben.
+- Sicherheitsanalyse (2026-12-05, `docs/sicherheit.md`): 7 gemessene Befunde, 1 davon hoch (Decoder-Speicher durch manipulierte Videos); noch nicht behoben (Story 13). Zugriff über fremde Webseiten und `--host`-Warnung wurden bewusst nicht aufgenommen (Weboberfläche läuft nur lokal).
 
 ## Änderungsprotokoll
 | Datum | Änderung gegenüber der ersten Version | Grund |
 |---|---|---|
 | 2026-11-13 | Erste Fassung aus dem Projekt-Briefing | Neustart nach Feedback zum ersten Anlauf |
+| 2026-12-05 | Neues Risiko: Sicherheitsbefunde S1–S7 offen (Story 13) | Sicherheits- und Stabilitätsanalyse, `docs/sicherheit.md` |

@@ -80,5 +80,16 @@ Als Nutzer:in will ich im Browser Dateien hochladen, mit allen Einstellungen umw
 - [x] Fortschritt und Restzeit je Auftrag (Balken, Phase, „noch etwa mm:ss“, voraussichtliches Ende)
 - Spec: [`09-weboberflaeche.md`](specs/09-weboberflaeche.md) (Entwurf, umgesetzt, Freigabe ausstehend)
 
+## Story 13 – Härtung nach der Sicherheitsanalyse
+Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele Uploads) das Programm weder abstürzen lassen noch den Datenträger füllen. Befunde, Messungen und Beleg: [`docs/sicherheit.md`](sicherheit.md). Reihenfolge und Umfang: Teamentscheidung offen (Vorschlag dort).
+- [ ] S1 (hoch): Decoder zählt fehlende Bilder statt sie aufzulisten, DATA-Index über der Bildzahl wird abgelehnt
+- [ ] S2 (mittel): Gesamtgrenze auch für Ergebnisse, freien Datenträger prüfen
+- [ ] S3 (mittel): Upload-Grenze unter Sperre reservieren (parallele Uploads)
+- [ ] S4 (mittel): Warteschlange begrenzen, fertige Aufträge entfernen
+- [ ] S5 (mittel): Steuerzeichen in gespeicherten Dateinamen ablehnen
+- [ ] S6 (niedrig): CLI fängt `OSError`, kein Traceback
+- [ ] S7 (niedrig): Aufträge abbrechbar, Zeitlimit
+- Specs: je Behebung eine eigene (noch nicht angelegt)
+
 ## Story 11 – Optionale Beschleunigung
 - [ ] Frames parallel rendern, abgebrochene Encodes fortsetzen

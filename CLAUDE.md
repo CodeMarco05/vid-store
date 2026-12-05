@@ -74,9 +74,10 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 - Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
-- Specs 01–09 (chunking, error correction, CLI, raster, stream, video/pipeline, carrier film, rescaling, web UI) are implemented but still unapproved by both members.
+- Specs 01–10 (chunking, error correction, CLI, raster, stream, video/pipeline, carrier film, rescaling, web UI, container) are implemented but still unapproved by both members.
 - Web UI: Starlette suggests `httpx2` for the TestClient – provenance not checked, still on `httpx`. Not measured: how quickly the page answers while a CPU-heavy job runs (pure-Python Reed-Solomon holds the GIL).
 - Container: first run of the manual CI job `build-image` in GitLab not observed yet (registry enabled? runner allows Kaniko?). Kaniko v1.23.2 is archived upstream – replace when a privileged/rootless-capable runner is available.
+- Security analysis `docs/sicherheit.md` (2026-12-05): 7 measured findings S1–S7, none fixed yet (backlog Story 13). High: S1 decoder builds a list of all missing frames from untrusted sizes/indices (memory/time). Cross-site (`Host`/`Origin`/CORS), security headers and a `--host` warning were dropped by team decision (the web UI only runs on localhost). Order of fixes is a team decision.
 - MVP path left: Story 6 (real platform re-encoding test), persistent-data criterion; speed-up (Story 11) only after measuring (Reed-Solomon in pure Python dominates).
 - Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.

@@ -1,0 +1,97 @@
+# Sicherheits- und Stabilitätsanalyse – vidstore
+
+**Stand:** 2026-12-05 · **Autor:** Marco Brandt (Auftrag und Auswertung), durchgeführt mit dem Agenten (Claude Sonnet 5.5) · **Status:** Befunde gemessen, **noch nicht behoben**. Am Produkt wurde dabei nichts geändert.
+Ablauf und Prompts: `project-course/entries/021-sicherheitsanalyse.md`.
+
+## Auftrag und Vorgehen
+Auftrag: das ganze Projekt auf Stellen prüfen, an denen Sicherheitsprobleme entstehen oder die App abstürzen kann.
+- Quelltext aller Schichten gelesen (`domain`, `codec`, `video`, `service`, `cli`, `web` mit Seite, `Dockerfile`, `compose.yaml`, CI).
+- Verdachtsstellen **mit kleinen Skripten nachgestellt**, nicht nur vermutet. Die Skripte liegen nicht im Repository; jeder Befund soll bei der Behebung als Regressionstest festgehalten werden.
+- Werkzeuge: `pip-audit` (Abhängigkeiten), `bandit` (statische Prüfung), Suche im Git-Verlauf nach Zugangsdaten.
+
+**Angenommene Angreifer und Pannen**
+1. Eine **manipulierte Videodatei**, die jemand `decode`/`verify` oder in die Weboberfläche gibt.
+2. **Umgebungsfehler**: fehlende Dateirechte, voller Datenträger, sehr viele Aufträge.
+
+Nicht im Scope: Mehrbenutzerbetrieb, Freigabe ins Netzwerk, Windows. Auf Entscheidung von Marco (2026-12-05) ebenfalls nicht betrachtet: Zugriff durch fremde Webseiten im Browser (Host/Origin/CORS, Sicherheits-Header) sowie Anmeldung und Warnung bei `--host`, weil die Weboberfläche nur über `localhost` läuft.
+
+## Befunde
+Schweregrad: **hoch** = fremde Eingabe kann Absturz, Einfrieren oder Datenzugriff erzwingen · **mittel** = Missbrauch oder Ausfall mit etwas Aufwand · **niedrig** = Komfort/Härtung.
+
+| ID | Grad | Befund | Status |
+|---|---|---|---|
+| S1 | hoch | Decoder baut eine Liste aller fehlenden Bilder aus ungeprüften Angaben im Video | offen |
+| S2 | mittel | Ergebnisse von Aufträgen zählen nicht zur Grenze (Datenträger kann volllaufen) | offen |
+| S3 | mittel | Gesamtgrenze für Uploads lässt sich mit parallelen Uploads umgehen | offen |
+| S4 | mittel | Warteschlange und Auftragsliste wachsen unbegrenzt | offen |
+| S5 | mittel | Steuerzeichen im gespeicherten Dateinamen erreichen das Terminal | offen |
+| S6 | niedrig | CLI zeigt bei Betriebssystemfehlern einen langen Traceback | offen |
+| S7 | niedrig | Aufträge sind nicht abbrechbar, kein Zeitlimit | offen |
+
+### S1 – Decoder: Speicher und Zeit aus ungeprüften Angaben (hoch)
+- **Ursache:** Die Dateigröße steht im META-Satz des Videos und wird nur auf `>= 0` geprüft (`domain/records.py`, `_check_info`). Daraus folgt die Zahl der erwarteten Datenbilder. `_Decoder._finish` und `_Decoder._accept` (`codec/stream.py`) erzeugen mit `self.missing.extend(range(…))` eine Liste **aller** fehlenden Indizes, um sie in der Meldung zu nennen (angezeigt werden nur 10).
+- **Messung** (Profil 480×320, Zelle 8, 1 Bit; das Video endet direkt nach den Metadaten):
+
+| Im Video behauptete Datenbilder | Spitzenspeicher | Zeit |
+|---|---|---|
+| 100.000 | 4,0 MB | 0,05 s |
+| 500.000 | 20,0 MB | 0,21 s |
+| 2.000.000 | 80,0 MB | 0,83 s |
+
+  Das sind etwa **40 Byte je behauptetem Bild**. Bei einer behaupteten Größe von 10¹⁵ Byte lief die Messung über 5 Minuten ohne Ende und wurde abgebrochen (die Liste hätte weit mehr Einträge, als der Speicher fasst).
+- **Zweiter Weg, nicht einzeln gemessen:** Ein einziges DATA-Bild mit sehr hohem Index (bis 2³² − 1, gültige CRC und Reed-Solomon sind für den Angreifer leicht herzustellen) führt in `_accept` zur gleichen Liste. Das folgt aus dem Code; hochgerechnet wären es bei 4,3 Milliarden Einträgen etwa 170 GB.
+- **Wirkung:** `decode`, `verify` und Web-Aufträge können eine ganze Maschine in den Auslagerungsspeicher treiben oder abstürzen lassen. Es reicht ein Video von wenigen hundert KB.
+- **Behebung (Vorschlag):** fehlende Bilder nur zählen (Anzahl plus die ersten 10 Indizes); einen DATA-Index über der Zahl der bisher gelesenen Bilder als `StreamError` ablehnen (ein echter Strom kann nicht weiter vorn sein als er lang ist).
+
+### S2 – Ergebnisse sind unbegrenzt (mittel)
+- **Messung** (200 KB Zufallsdaten, ohne Selbstprüfung): `bw-hd` 702.696 B (**3×**), `youtube` 1.172.102 B (**5×**), `color-hd` 2.139.441 B (**10×**). Mit Trägerfilm (Vorführung mit synthetischem Film): 256.200 B Text → 5.865.482 B (**≈ 23×**).
+- **Ursache:** Die Grenzen (1 GB je Datei, 2 GB gesamt) gelten nur für Uploads (`Workspace._uploaded_bytes` zählt `origin == "upload"`). Ergebnisse und beliebig viele Aufträge sind frei. Ein manipuliertes Video kann beim Decodieren ebenfalls mehr Daten liefern, als es groß ist.
+- **Wirkung:** Ein Upload von 1 GB kann je Auftrag etwa 10 GB erzeugen; im Container füllt das den Speicher des Containers.
+- **Behebung (Vorschlag):** Gesamtgrenze für alle Dateien im Arbeitsordner, Prüfung des freien Datenträgers (`shutil.disk_usage`) vor dem Start, Auftrag mit klarer Meldung beenden, sobald die Ausgabe die Grenze überschreitet.
+
+### S3 – Upload-Grenze durch parallele Uploads umgehbar (mittel)
+- **Messung:** 5 parallele Uploads à 900 B bei einer Gesamtgrenze von 1500 B → **alle 5 angenommen, 4500 B gespeichert**.
+- **Ursache:** `Workspace.add_upload` berechnet den freien Platz einmal vor dem Kopieren und reserviert nichts.
+- **Behebung (Vorschlag):** Platz unter dem Sperrobjekt reservieren (laufende Uploads mitzählen), nach Abbruch freigeben.
+
+### S4 – Warteschlange und Auftragsliste unbegrenzt (mittel)
+- **Messung:** 20.000 wartende Aufträge wurden in 0,3 s angenommen; `GET /api/jobs` lieferte danach **6,2 MB**, die die Seite jede Sekunde abfragt. Aufträge bleiben bis zum Serverende im Speicher.
+- **Behebung (Vorschlag):** höchstens etwa 20 wartende Aufträge (sonst Meldung), fertige Aufträge nach Anzahl oder Zeit entfernen.
+
+### S5 – Steuerzeichen im gespeicherten Dateinamen (mittel)
+- **Messung:** Ein Video mit dem Namen `a<ESC>]0;PWNED-TITLE<BEL><ESC>[31mred<ESC>[0m.txt` wurde von `vidstore decode video.mp4` (ohne OUTPUT) decodiert. Die Ausgabe `Restored: …` enthält die rohen Steuerzeichen (Terminaltitel und Farbe werden gesetzt), und die Datei wurde mit diesem Namen angelegt.
+- **Ursache:** `_check_info` verbietet nur `/`, `\` und NUL.
+- **Behebung (Vorschlag):** Steuerzeichen (U+0000–U+001F, U+007F–U+009F) in Namen beim Encode und Decode ablehnen; Namen in Meldungen als `repr` ausgeben.
+
+### S6 – CLI: Traceback bei Betriebssystemfehlern (niedrig)
+- **Messung:** `vidstore decode v.mp4 ro/out.bin` in einem schreibgeschützten Ordner: Exit 1, **63 Zeilen** Ausgabe mit Traceback (Pfade, Quellzeilen), keine Variablenwerte in der Ausgabe gefunden. Eine unlesbare Eingabedatei lehnt Typer sauber ab (Exit 2).
+- **Ursache:** `_handled` (`cli/app.py`) fängt nur `VidstoreError`; `PermissionError`, voller Datenträger und zu lange Namen laufen durch.
+- **Einstufung:** im Chat zuerst „mittel“ genannt, hier auf „niedrig“ herabgestuft, weil nur Pfade und Quelltext sichtbar sind.
+- **Behebung (Vorschlag):** `OSError` zusätzlich abfangen (`Error: …`, Exit 1), `pretty_exceptions_enable=False`.
+
+### S7 – Aufträge nicht abbrechbar (niedrig)
+- Ein laufender Auftrag kann nicht beendet werden, es gibt kein Zeitlimit; ein langer oder manipulierter Auftrag blockiert die Warteschlange bis zum Serverende. Die Rechenzeit wächst mit der Bildzahl (1 MB mit `bw-hd` ≈ 17 s). Die Zeit für manipulierte Videos mit sehr vielen Bildern wurde nicht gemessen.
+- **Behebung (Vorschlag):** Abbruchzeichen im Fortschritts-Rückruf prüfen, Knopf „Cancel“ auf der Seite, optional Zeitlimit.
+
+## Geprüft und in Ordnung
+- **Pfadzugriff:** `/static/../server.py`, `/static/%2e%2e/server.py`, `/static/..%2fserver.py`, `/static/fonts/../../server.py` → alle **404**. Dateien liegen unter zufälliger ID, Namen sind nur Daten (Spec 09); ungültige IDs → 404.
+- **Upload ohne `Content-Length`:** 5 MB in Stücken bei Grenze 1000 B → **413**, nichts bleibt liegen. Sehr lange Dateinamen: bis 1000 Zeichen angenommen, ab etwa 20.000 sauber als „Invalid multipart data“ (400) abgelehnt.
+- **Seite:** keine Stellen mit `innerHTML`, `eval`, `document.write`; Nutzerdaten werden nur als Text eingesetzt.
+- **Fehlerantworten:** immer `{"error": …}`, 500 ohne Details; API-Dokumentation (`/docs`) ist abgeschaltet.
+- **Container:** läuft ohne Root, enthält keine Quellen und kein `uv`; Compose bindet nur `127.0.0.1`, entfernt alle Capabilities.
+- **Abhängigkeiten:** `pip-audit` gegen die exportierte `uv.lock` (ohne Entwicklungspakete): **keine bekannten Schwachstellen**. `bandit` (mittel und höher): keine Funde.
+- **Zugangsdaten:** keine Funde im Git-Verlauf (Suche nach `FFX` und `glpat` über alle Zweige, Volltextsuche über die 50 neuesten Stände); `authors.local.md` und `.env` sind nicht versioniert.
+- **Fehlerbehandlung beim Schreiben:** `.part`-Dateien werden bei jedem Fehler entfernt, ein altes Ziel bleibt erhalten (Spec 06, Tests vorhanden).
+
+## Nicht geprüft
+- Speicherbedarf bei manipulierten Videos mit **sehr großen Bildern**, und PyAV/ffmpeg selbst als Angriffsfläche (C-Bibliothek verarbeitet fremde Videos; Schutz nur über Aktualisierung in `uv.lock`).
+- Dekodierzeit bei sehr vielen manipulierten Bildern (Reed-Solomon in reinem Python, etwa 0,1 s je Bild).
+- `pip-licenses` und `gitleaks` (laut Architektur für Woche 8 geplant), die CI-Konfiguration und der Runner.
+- Bekannte Risiken aus früheren Schritten: Kaniko ist archiviert (keine Sicherheitsupdates); Starlette empfiehlt `httpx2` für den TestClient, Herkunft nicht geprüft (siehe `CLAUDE.md`).
+
+## Empfohlene Reihenfolge (Vorschlag des Agenten, das Team entscheidet)
+1. **S1** (Absturz durch fremde Datei, kleine Änderung im Decoder).
+2. **S5, S6, S3** (kleine, unabhängige Änderungen: Steuerzeichen im Namen, CLI-Fehler, Upload-Grenze).
+3. **S2, S4, S7** (Grenzen für Ergebnisse und Warteschlange, Abbruch von Aufträgen; zusammen planen).
+
+Jede Behebung folgt dem üblichen Ablauf: Spec, Tests (der Befund wird zum Regressionstest), Code, `just check`, Mutationsprobe.
