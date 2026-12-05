@@ -37,12 +37,15 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
   5. Ein Name, der kein gültiger UTF-8-Text ist (rohes msgpack), ergibt `StreamError` statt `UnicodeDecodeError` (bei der Prüfung gefunden).
 
 ## S6 – CLI zeigt bei Betriebssystemfehlern keinen Traceback
-**Status: offen.**
+**Status: umgesetzt (2026-12-05).** Typer zeigt Variablenwerte in Tracebacks standardmäßig schon nicht (Version 0.29); die Einstellung ist trotzdem ausdrücklich gesetzt und durch einen Test festgehalten.
 - **Regel:** `_handled` fängt zusätzlich `OSError` (Rechte, voller Datenträger, Name zu lang, Ordner statt Datei) und gibt `Error: <Grund>: <Pfad>` aus, Exit-Code 1. Typer zeigt bei unerwarteten Fehlern keine Variablenwerte (`pretty_exceptions_show_locals=False`) (A). Echte Programmfehler (keine `OSError`) bleiben sichtbar.
 - **Akzeptanzkriterien**
   1. `decode VIDEO ordner-ist-datei/aus.bin` (Elternteil ist eine Datei, wirkt auch als Root) → Exit 1, eine Zeile `Error: …`, kein `Traceback`.
   2. Ein Dienst, der `OSError(ENOSPC)` wirft, ergibt `Error: No space left on device`, Exit 1; gilt für `encode`, `decode`, `verify`.
   3. Ein anderer Fehler (`RuntimeError`) wird **nicht** verschluckt.
+  4. Steuerzeichen in einem Pfad der Meldung werden maskiert ausgegeben (A).
+  5. `serve` prüft die Adresse vor dem Start selbst (uvicorn meldet einen belegten Port nur im Log und beendet sich mit Code 3): belegter Port → `Error: Address already in use`, ungültiger Host → eine `Error:`-Zeile, jeweils Exit 1, ohne Banner und ohne uvicorn-Zeile (A). Getestet mit einem Port, an dem wirklich etwas lauscht.
+  6. Nennt ein Fehler zwei Pfade (umbenennen/ersetzen), erscheinen beide: `Quelle -> Ziel`; auch der Grundtext wird maskiert (A).
 
 ## S3 – Upload-Gesamtgrenze bei parallelen Uploads
 **Status: offen.**

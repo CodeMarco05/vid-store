@@ -8,6 +8,7 @@ with a 4xx status, never a stack trace. Spec: docs/specs/09-weboberflaeche.md
 import logging
 import mimetypes
 import re
+import socket
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -331,14 +332,34 @@ def create_app(
     return app
 
 
+def _check_address(host: str, port: int) -> None:
+    """Raise ``OSError`` if the server could not listen on ``host:port``.
+
+    uvicorn would only log such a failure and exit with code 3; checking first gives the
+    caller a real error (spec 11, S6). The probe socket is closed again at once.
+    """
+    family, kind, protocol, _, address = socket.getaddrinfo(
+        host, port, type=socket.SOCK_STREAM, flags=socket.AI_PASSIVE
+    )[0]
+    with socket.socket(family, kind, protocol) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as uvicorn does
+        probe.bind(address)
+
+
 def serve(
     host: str = "127.0.0.1",
     port: int = 3000,
     max_upload_mb: int = 1024,
     max_workspace_mb: int = 2048,
-    run: Callable[..., None] = uvicorn.run,
+    run: Callable[..., None] | None = None,
 ) -> None:
-    """Run the web UI until it is stopped; the temporary workspace is removed afterwards."""
+    """Run the web UI until it is stopped; the temporary workspace is removed afterwards.
+
+    ``run`` is for tests; by default the address is checked first and uvicorn runs the app.
+    """
+    if run is None:
+        _check_address(host, port)  # before anything is created or printed
+        run = uvicorn.run
     with Workspace(max_upload_mb * 1024 * 1024, max_workspace_mb * 1024 * 1024) as workspace:
         runner = JobRunner()
         try:

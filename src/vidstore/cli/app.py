@@ -21,6 +21,7 @@ from vidstore.domain.profiles import (
     parse_resolution,
     resolve_profile,
 )
+from vidstore.domain.records import is_unsafe_name_char
 from vidstore.service.pipeline import (
     Carrier,
     Transcoder,
@@ -34,6 +35,7 @@ app = typer.Typer(
     help="Store any file as an mp4 video of pixel grids and restore it bit-exactly.",
     no_args_is_help=True,
     add_completion=False,
+    pretty_exceptions_show_locals=False,  # unexpected errors must not print variable values
 )
 
 PRESET_HELP = f"Preset: {', '.join(PRESETS)}. Default: {DEFAULT_PRESET}. Other options override it."
@@ -77,8 +79,28 @@ StrengthOption = Annotated[
 ]
 
 
+def _shown(text: str) -> str:
+    """Text for the terminal: control characters appear as escapes (``\\x1b``), not raw."""
+    return "".join(repr(char)[1:-1] if is_unsafe_name_char(char) else char for char in text)
+
+
+def _os_error_message(error: OSError) -> str:
+    """``No space left on device: /path`` (reason first, path if the error names one)."""
+    reason = _shown(error.strerror or str(error))
+    if not error.filename:
+        return reason
+    path = _shown(str(error.filename))
+    if error.filename2:  # rename and replace errors name a source and a destination
+        path += f" -> {_shown(str(error.filename2))}"
+    return f"{reason}: {path}"
+
+
 def _handled[**P, R](function: Callable[P, R]) -> Callable[P, R]:
-    """Turn expected errors into a short message and exit code 1 (never a traceback)."""
+    """Turn expected errors into a short message and exit code 1 (never a traceback).
+
+    Expected: our own errors and operating system errors (rights, full disk, port in use).
+    Programming errors are not caught on purpose.
+    """
 
     @functools.wraps(function)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -86,6 +108,9 @@ def _handled[**P, R](function: Callable[P, R]) -> Callable[P, R]:
             return function(*args, **kwargs)
         except VidstoreError as error:
             typer.echo(f"Error: {error}", err=True)
+            raise typer.Exit(1) from None
+        except OSError as error:
+            typer.echo(f"Error: {_os_error_message(error)}", err=True)
             raise typer.Exit(1) from None
 
     return wrapper
@@ -251,6 +276,7 @@ def info(
 
 
 @app.command(epilog="Example:  vidstore serve --port 8080")
+@_handled
 def serve(
     host: Annotated[
         str, typer.Option("--host", help="Address to listen on. Only this computer by default.")
