@@ -84,7 +84,7 @@ Als Nutzer:in will ich im Browser Dateien hochladen, mit allen Einstellungen umw
 Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele Uploads) das Programm weder abstürzen lassen noch den Datenträger füllen. Befunde, Messungen und Beleg: [`docs/sicherheit.md`](sicherheit.md). Reihenfolge und Umfang: Teamentscheidung offen (Vorschlag dort).
 - [x] S1 (hoch): Decoder zählt fehlende Bilder statt sie aufzulisten (Zusatzregel „Index über der Bildzahl“ bewusst nicht umgesetzt)
 - [ ] S2 (mittel): Gesamtgrenze auch für Ergebnisse, freien Datenträger prüfen
-- [ ] S3 (mittel): Upload-Grenze unter Sperre reservieren (parallele Uploads)
+- [x] S3 (mittel): Upload-Grenze unter Sperre reservieren (parallele Uploads)
 - [ ] S4 (mittel): Warteschlange begrenzen, fertige Aufträge entfernen
 - [x] S5 (mittel): Steuerzeichen in gespeicherten Dateinamen ablehnen (Web: durch `_` ersetzen)
 - [x] S6 (niedrig): CLI fängt `OSError`, kein Traceback

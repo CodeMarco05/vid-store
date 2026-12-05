@@ -59,6 +59,7 @@ class Workspace:
         )
         self.root = Path(self._folder.name)
         self._files: dict[str, StoredFile] = {}
+        self._in_flight = 0  # bytes of uploads that are still running (spec 11, S3)
         self._lock = threading.Lock()
 
     def __enter__(self) -> "Workspace":
@@ -105,36 +106,48 @@ class Workspace:
         return sum(f.size for f in self._files.values() if f.origin == "upload")
 
     def add_upload(self, name: str, source: BinaryIO) -> StoredFile:
-        """Copy ``source`` into the workspace in chunks, enforcing both limits."""
+        """Copy ``source`` into the workspace in chunks, enforcing both limits.
+
+        Every chunk is counted under the lock before it is written, together with the stored
+        uploads and the other uploads that are running, so parallel uploads cannot exceed the
+        total limit. The counted bytes are released when the upload fails.
+        """
         if not name.strip():
             raise InvalidParameterError("file name must not be empty")
         file_id = uuid.uuid4().hex
         target = self.root / file_id
-        with self._lock:
-            room = min(self.max_upload_bytes, self.max_total_bytes - self._uploaded_bytes())
-        size = 0
+        size = 0  # bytes of this upload that are counted in ``_in_flight``
         try:
             with target.open("wb") as handle:
                 while chunk := source.read(_CHUNK):
+                    self._reserve(size, len(chunk))
                     size += len(chunk)
-                    if size > room:
-                        raise self._too_large(size)
                     handle.write(chunk)
+            stored = StoredFile(file_id, name, size, _kind(name), "upload", time.time())
+            with self._lock:  # one step: the bytes move from "running" to "stored"
+                self._files[file_id] = stored  # first: a failure in between over-counts
+                self._in_flight -= size
         except BaseException:
+            with self._lock:
+                if file_id not in self._files:
+                    self._in_flight -= size
             target.unlink(missing_ok=True)
             raise
-        stored = StoredFile(file_id, name, size, _kind(name), "upload", time.time())
-        with self._lock:
-            self._files[file_id] = stored
         return stored
 
-    def _too_large(self, size: int) -> TooLargeError:
-        if size > self.max_upload_bytes:
-            return TooLargeError(f"file is larger than the limit of {self.max_upload_bytes} bytes")
-        return TooLargeError(
-            f"workspace is full: uploads may use at most {self.max_total_bytes} bytes "
-            "(delete files to make room)"
-        )
+    def _reserve(self, size: int, more: int) -> None:
+        """Count ``more`` bytes for an upload that has ``size`` bytes so far, or refuse."""
+        with self._lock:
+            if size + more > self.max_upload_bytes:
+                raise TooLargeError(
+                    f"file is larger than the limit of {self.max_upload_bytes} bytes"
+                )
+            if self._uploaded_bytes() + self._in_flight + more > self.max_total_bytes:
+                raise TooLargeError(
+                    f"workspace is full: uploads may use at most {self.max_total_bytes} bytes "
+                    "(delete files to make room)"
+                )
+            self._in_flight += more
 
     def new_result_path(self) -> tuple[str, Path]:
         """A fresh id and path for a job result (registered only when the job succeeds)."""

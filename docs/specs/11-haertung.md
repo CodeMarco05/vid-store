@@ -48,7 +48,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
   6. Nennt ein Fehler zwei Pfade (umbenennen/ersetzen), erscheinen beide: `Quelle -> Ziel`; auch der Grundtext wird maskiert (A).
 
 ## S3 – Upload-Gesamtgrenze bei parallelen Uploads
-**Status: offen.**
+**Status: umgesetzt (2026-12-05).**
 - **Regel:** Der Workspace zählt die Bytes laufender Uploads unter dem Sperrobjekt mit (je Stück vor dem Schreiben prüfen, bei Abbruch freigeben). Hochgeladene + laufende Bytes überschreiten `max_total_bytes` nie.
 - **Akzeptanzkriterien**
   1. 5 parallele Uploads à 900 B bei Grenze 1500 B → genau 1 angenommen, 4 mit `TooLargeError`; gespeicherte Summe ≤ 1500 B.
@@ -58,6 +58,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
 ## S2 – Ergebnisse und Datenträger begrenzen
 **Status: offen.**
 - **Regel:** Neue Grenze für **alle** Dateien im Arbeitsordner (Uploads + Ergebnisse + laufende `.part`-Dateien): `max_disk_bytes` (`--max-disk-mb`, Standard 8192) (A). Außerdem müssen mindestens 256 MB auf dem Datenträger frei bleiben (A). Während eines Auftrags wird beides höchstens alle 0,25 s geprüft (im Fortschritts-Rückruf); wird eine Grenze überschritten, endet der Auftrag mit `TooLargeError`, die Teildatei wird entfernt. Uploads zählen ebenfalls gegen `max_disk_bytes`.
+- Hinweis aus dem Review von S3 (A): Starlette legt den Anfragetext vorab in einer temporären Datei außerhalb des Arbeitsordners ab; bei Uploads ohne `Content-Length` greift die frühe Größenprüfung nicht. Bei der Umsetzung prüfen, ob ein Upload ohne `Content-Length` abgelehnt werden soll (HTTP 411).
 - Ohne Angabe (`None`, nur Tests/Programmaufruf) gilt keine Gesamtgrenze, damit vorhandene Aufrufe unverändert bleiben.
 - **Akzeptanzkriterien**
   1. Ein Auftrag, dessen Ergebnis die Grenze überschreitet, endet als `failed` mit „workspace is full“; kein `.part`, kein Ergebnis im Ordner; Quelldatei unverändert.
