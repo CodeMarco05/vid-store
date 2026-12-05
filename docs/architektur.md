@@ -157,8 +157,8 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 
 ## Weboberfläche (implementiert, `web/`)
 
-- `vidstore serve [--host 127.0.0.1] [--port 3000] [--max-upload-mb 1024] [--max-workspace-mb 2048]`, `just serve [--port N]`.
-- Arbeitsordner: `tempfile.TemporaryDirectory`, beim Beenden (auch Strg+C, auch bei Absturz des Servers) gelöscht; Dateien unter zufälliger ID, Name nur als Datum; Grenzen je Upload und für alle Uploads, Ergebnisse zählen nicht.
+- `vidstore serve [--host 127.0.0.1] [--port 3000] [--max-upload-mb 1024] [--max-workspace-mb 2048] [--max-disk-mb 8192]`, `just serve [--port N]`.
+- Arbeitsordner: `tempfile.TemporaryDirectory`, beim Beenden (auch Strg+C, auch bei Absturz des Servers) gelöscht; Dateien unter zufälliger ID, Name nur als Datum; Grenzen je Upload, für alle Uploads und für **alle Dateien zusammen** (Uploads + Ergebnisse + Teildateien, `--max-disk-mb`); der Datenträger muss mindestens 256 MB frei behalten. Laufende Aufträge werden etwa alle 0,25 s und vor dem Anlegen des Ergebnisses geprüft und enden bei Überschreitung mit Meldung; Uploads ohne `Content-Length` werden abgelehnt (411), zu große schon vor dem Lesen des Inhalts (413).
 - Aufträge (`encode`, `decode`, `verify`) laufen in einem Arbeits-Thread nacheinander; Fehler beenden nur den Auftrag. Die Seite fragt den Status jede Sekunde ab.
 - Fortschritt: `service` meldet `(Phase, erledigt, gesamt)` über eine optionale Rückruffunktion (Encode: Bilderzahl exakt vorab über `stream.frame_count`, mit Selbstprüfung beide Durchläufe gegen eine Summe; Decode: Summe nach den META-Bildern). Restzeit linear hochgerechnet; gemessen: nach 2,4 s Vorhersage 15,9 s, tatsächlich 17,0 s (1 MB, `bw-hd`).
 - Fehler immer `{"error": …}` (400/404/413, 500 ohne Details). Seite setzt Nutzerdaten nur als Text ein. API-Doku (`/docs`) ist abgeschaltet.

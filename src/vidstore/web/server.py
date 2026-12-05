@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from vidstore.domain.capacity import check_usable, payload_per_frame, plan
 from vidstore.domain.errors import InvalidParameterError, VidstoreError
@@ -46,6 +47,8 @@ STATIC = Path(__file__).parent / "static"
 # Minimal container images ship no system MIME table; register the font type explicitly.
 mimetypes.add_type("font/ttf", ".ttf")
 _MULTIPART_OVERHEAD = 64 * 1024
+_CHECK_INTERVAL = 0.25  # seconds between two checks of the workspace limits during a job
+_MIN_FREE_BYTES = 256 * 1024 * 1024  # the disk must keep this much free space
 _log = logging.getLogger(__name__)
 
 
@@ -151,15 +154,50 @@ def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
 
 
+class _UploadGuard:
+    """Refuses a bad upload before its body is read (spec 11, S2).
+
+    The framework spools a request body to a temporary file before our handler runs, so the
+    size has to be judged from the ``Content-Length`` header first. An upload without one
+    (chunked) cannot be judged and is refused.
+    """
+
+    def __init__(self, app: ASGIApp, workspace: Workspace) -> None:
+        self.app = app
+        self.limit = workspace.max_upload_bytes + _MULTIPART_OVERHEAD
+        self.max_upload_bytes = workspace.max_upload_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] == "POST" and scope["path"] == "/api/files":
+            problem = self._problem(dict(scope["headers"]).get(b"content-length"))
+            if problem is not None:
+                await _error(*problem)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+    def _problem(self, length: bytes | None) -> tuple[int, str] | None:
+        if length is None:
+            return 411, "an upload needs a Content-Length header (chunked uploads are not accepted)"
+        if not length.isdigit():
+            return 400, "invalid Content-Length header"
+        if int(length) > self.limit:
+            return 413, f"file is larger than the limit of {self.max_upload_bytes} bytes"
+        return None
+
+
 # --- app -----------------------------------------------------------------------------------
 
 
 def create_app(
-    workspace: Workspace, runner: JobRunner, transcoder: VideoTranscoder | None = None
+    workspace: Workspace,
+    runner: JobRunner,
+    transcoder: VideoTranscoder | None = None,
+    check_interval: float = _CHECK_INTERVAL,
 ) -> FastAPI:
     service = transcoder or VideoTranscoder()
     app = FastAPI(title="vidstore", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.workspace_root = str(workspace.root)
+    app.add_middleware(_UploadGuard, workspace=workspace)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.exception_handler(UnknownFileError)
@@ -205,6 +243,8 @@ def create_app(
             "limits": limits,
             "max_upload_bytes": workspace.max_upload_bytes,
             "max_total_bytes": workspace.max_total_bytes,
+            "max_disk_bytes": workspace.max_disk_bytes,
+            "min_free_bytes": workspace.min_free_bytes,
         }
 
     @app.get("/api/files")
@@ -212,12 +252,7 @@ def create_app(
         return [_file_json(f) for f in workspace.list()]
 
     @app.post("/api/files", status_code=201)
-    def upload(request: Request, file: Annotated[UploadFile | None, File()] = None) -> Any:
-        declared = int(request.headers.get("content-length") or 0)
-        if declared > workspace.max_upload_bytes + _MULTIPART_OVERHEAD:
-            raise TooLargeError(
-                f"file is larger than the limit of {workspace.max_upload_bytes} bytes"
-            )
+    def upload(file: Annotated[UploadFile | None, File()] = None) -> Any:
         if file is None:
             raise InvalidParameterError("no file in the upload (form field 'file')")
         stored = workspace.add_upload(file.filename or "", file.file)
@@ -288,7 +323,7 @@ def create_app(
                     body.verify,
                     carrier,
                     stored_name=stored_name,
-                    progress=report,
+                    progress=guarded(report),
                 ),
             )
 
@@ -300,11 +335,16 @@ def create_app(
         def work(report: Report) -> JobOutcome:
             names: list[str] = []
             video_path = workspace.path(body.file_id)
+            # the transcoder's temporary file is named after the video, not after the result
+            leftover = workspace.root / f".{video_path.name}.vidstore.part"
 
             def restore(target: Path) -> None:
-                names.append(service.decode_to(video_path, target, progress=report).name)
+                names.append(service.decode_to(video_path, target, progress=guarded(report)).name)
 
-            return _into_result(lambda: _output_name(body.output_name, names[0]), restore)
+            try:
+                return _into_result(lambda: _output_name(body.output_name, names[0]), restore)
+            finally:
+                leftover.unlink(missing_ok=True)
 
         return runner.submit_with_progress("decode", video.name, work)
 
@@ -318,11 +358,29 @@ def create_app(
 
         return runner.submit_with_progress("verify", f"{source.name} / {video.name}", work)
 
+    def guarded(report: Report) -> Report:
+        """Report progress and, every ``check_interval`` seconds, check the workspace limits.
+
+        A job that would fill the workspace or the disk ends with ``TooLargeError``.
+        """
+        last = float("-inf")
+
+        def check_and_report(phase: str, done: int, total: int | None) -> None:
+            nonlocal last
+            now = time.monotonic()
+            if now - last >= check_interval:
+                last = now
+                workspace.check_room()
+            report(phase, done, total)
+
+        return check_and_report
+
     def _into_result(name: str | Callable[[], str], produce: Callable[[Path], None]) -> JobOutcome:
         """Run ``produce`` into a fresh result path; register it on success, discard otherwise."""
         result_id, target = workspace.new_result_path()
         try:
             produce(target)
+            workspace.check_room()  # the last frames may have pushed it over the limit
             workspace.register_result(result_id, name if isinstance(name, str) else name())
         except BaseException:
             workspace.discard(result_id)
@@ -351,16 +409,28 @@ def serve(
     port: int = 3000,
     max_upload_mb: int = 1024,
     max_workspace_mb: int = 2048,
+    max_disk_mb: int = 8192,
     run: Callable[..., None] | None = None,
 ) -> None:
     """Run the web UI until it is stopped; the temporary workspace is removed afterwards.
 
-    ``run`` is for tests; by default the address is checked first and uvicorn runs the app.
+    ``max_disk_mb`` limits all files together (uploads and results). ``run`` is for tests; by
+    default the address is checked first and uvicorn runs the app.
     """
+    if max_disk_mb < max_workspace_mb:
+        raise InvalidParameterError(
+            f"the disk limit ({max_disk_mb} MB) must not be smaller than the upload limit "
+            f"({max_workspace_mb} MB)"
+        )
     if run is None:
         _check_address(host, port)  # before anything is created or printed
         run = uvicorn.run
-    with Workspace(max_upload_mb * 1024 * 1024, max_workspace_mb * 1024 * 1024) as workspace:
+    with Workspace(
+        max_upload_mb * 1024 * 1024,
+        max_workspace_mb * 1024 * 1024,
+        max_disk_bytes=max_disk_mb * 1024 * 1024,
+        min_free_bytes=_MIN_FREE_BYTES,
+    ) as workspace:
         runner = JobRunner()
         try:
             print(f"vidstore web UI: http://{host}:{port}  (stop with Ctrl+C)", flush=True)

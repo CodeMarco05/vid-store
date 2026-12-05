@@ -288,12 +288,24 @@ def serve(
     max_workspace_mb: Annotated[
         int, typer.Option("--max-workspace-mb", min=1, help="All uploads together, in MB.")
     ] = 2048,
+    max_disk_mb: Annotated[
+        int,
+        typer.Option(
+            "--max-disk-mb",
+            min=1,
+            help="All files together, uploads and results, in MB. Not below --max-workspace-mb.",
+        ),
+    ] = 8192,
 ) -> None:
     """Start the local web UI (files live in a temporary folder until it stops)."""
     from vidstore.web import server  # imported here: the other commands do not need the web stack
 
     server.serve(
-        host=host, port=port, max_upload_mb=max_upload_mb, max_workspace_mb=max_workspace_mb
+        host=host,
+        port=port,
+        max_upload_mb=max_upload_mb,
+        max_workspace_mb=max_workspace_mb,
+        max_disk_mb=max_disk_mb,
     )
 
 

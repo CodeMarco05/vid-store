@@ -50,7 +50,7 @@ Der Port wird nur auf `127.0.0.1` veröffentlicht, also nur von diesem Rechner a
 
 | Gruppe | Befehle |
 |---|---|
-| Weboberfläche | `just serve` (http://localhost:3000, anderer Port: `just serve --port 8080`): Dateien hochladen, mit allen Optionen umwandeln, decodieren, prüfen, herunterladen; alles liegt in einem temporären Ordner, der beim Beenden gelöscht wird |
+| Weboberfläche | `just serve` (http://localhost:3000, anderer Port: `just serve --port 8080`; Grenzen: `--max-upload-mb`, `--max-workspace-mb`, `--max-disk-mb`): Dateien hochladen, mit allen Optionen umwandeln, decodieren, prüfen, herunterladen; alles liegt in einem temporären Ordner, der beim Beenden gelöscht wird |
 | 1 Video | `just video IN OUT.mp4`, `video-youtube`, `video-color`, `video-4k`, `decode VIDEO [OUT]`, `verify IN VIDEO`, `info IN`, `presets`, `run …` (beliebiger `vidstore`-Befehl) |
 | 2 Trägerfilm | `just transform IN OUT.mp4`, `transform-color`, `transform-subtle` (Stärke 16), `transform-strong` (64), `transform-youtube`; Film: `sample/carrier.mp4` oder `CARRIER=film.mp4 just transform …` |
 | 3 Vorführung | `just showcase-all` (alle Beispiele: erzeugt Beispieltext und -film in `sample/`, codiert, decodiert, vergleicht mit `cmp`; ca. 1,5 min), einzeln `showcase-video`, `showcase-transform`, `showcase-strength` …; `sample-text`, `sample-film` |

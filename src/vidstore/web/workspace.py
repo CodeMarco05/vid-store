@@ -6,6 +6,7 @@ jobs are not counted. Thread-safe (the job thread adds results).
 Spec: docs/specs/09-weboberflaeche.md
 """
 
+import os
 import re
 import shutil
 import tempfile
@@ -51,9 +52,21 @@ def _kind(name: str) -> Literal["video", "file"]:
 
 
 class Workspace:
-    def __init__(self, max_upload_bytes: int, max_total_bytes: int) -> None:
+    """``max_disk_bytes``: limit for all files in the folder (uploads, results, temporary files
+    of running jobs); ``min_free_bytes``: free space the disk must keep. Both are off by default
+    (``None`` / 0) so that existing callers behave as before (spec 11, S2)."""
+
+    def __init__(
+        self,
+        max_upload_bytes: int,
+        max_total_bytes: int,
+        max_disk_bytes: int | None = None,
+        min_free_bytes: int = 0,
+    ) -> None:
         self.max_upload_bytes = max_upload_bytes
         self.max_total_bytes = max_total_bytes
+        self.max_disk_bytes = max_disk_bytes
+        self.min_free_bytes = min_free_bytes
         self._folder: tempfile.TemporaryDirectory[str] | None = tempfile.TemporaryDirectory(
             prefix="vidstore-web-"
         )
@@ -105,6 +118,39 @@ class Workspace:
     def _uploaded_bytes(self) -> int:
         return sum(f.size for f in self._files.values() if f.origin == "upload")
 
+    def _registered_bytes(self) -> int:
+        return sum(f.size for f in self._files.values())
+
+    def disk_used(self) -> int:
+        """Bytes of every file in the folder, including the temporary files of running jobs."""
+        total = 0
+        with os.scandir(self.root) as entries:
+            for entry in entries:
+                try:
+                    if entry.is_file(follow_symlinks=False):
+                        total += entry.stat(follow_symlinks=False).st_size
+                except FileNotFoundError:  # deleted while we look
+                    continue
+        return total
+
+    def check_room(self) -> None:
+        """Raise ``TooLargeError`` if the folder is over its limit or the disk is almost full."""
+        if self.max_disk_bytes is not None and self.disk_used() > self.max_disk_bytes:
+            raise self._disk_limit_error()
+        self._check_free_space()
+
+    def _disk_limit_error(self) -> TooLargeError:
+        return TooLargeError(
+            f"workspace is full: all files together may use at most {self.max_disk_bytes} bytes "
+            "(delete files to make room)"
+        )
+
+    def _check_free_space(self) -> None:
+        if self.min_free_bytes and shutil.disk_usage(self.root).free < self.min_free_bytes:
+            raise TooLargeError(
+                f"the disk is almost full: less than {self.min_free_bytes} bytes are free"
+            )
+
     def add_upload(self, name: str, source: BinaryIO) -> StoredFile:
         """Copy ``source`` into the workspace in chunks, enforcing both limits.
 
@@ -137,6 +183,7 @@ class Workspace:
 
     def _reserve(self, size: int, more: int) -> None:
         """Count ``more`` bytes for an upload that has ``size`` bytes so far, or refuse."""
+        self._check_free_space()  # before anything is counted
         with self._lock:
             if size + more > self.max_upload_bytes:
                 raise TooLargeError(
@@ -147,6 +194,11 @@ class Workspace:
                     f"workspace is full: uploads may use at most {self.max_total_bytes} bytes "
                     "(delete files to make room)"
                 )
+            if (
+                self.max_disk_bytes is not None
+                and self._registered_bytes() + self._in_flight + more > self.max_disk_bytes
+            ):
+                raise self._disk_limit_error()
             self._in_flight += more
 
     def new_result_path(self) -> tuple[str, Path]:

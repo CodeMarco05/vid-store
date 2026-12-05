@@ -65,7 +65,13 @@ def test_cli_serve_passes_the_options(monkeypatch: pytest.MonkeyPatch) -> None:
     result = CliRunner().invoke(cli, ["serve", "--port", "8080", "--max-upload-mb", "10"])
     assert result.exit_code == 0, result.output
     assert calls == [
-        {"host": "127.0.0.1", "port": 8080, "max_upload_mb": 10, "max_workspace_mb": 2048}
+        {
+            "host": "127.0.0.1",
+            "port": 8080,
+            "max_upload_mb": 10,
+            "max_workspace_mb": 2048,
+            "max_disk_mb": 8192,  # spec 11 S2: new option, passed on like the others
+        }
     ]
 
 

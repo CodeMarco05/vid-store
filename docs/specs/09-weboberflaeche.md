@@ -9,7 +9,7 @@ Neue Funktion außerhalb der ursprünglichen MVP-Linie (Bedienbarkeit, Vorführu
 Als Nutzer:in will ich `just serve` starten und im Browser unter `http://localhost:3000` Dateien hochladen, mit allen Einstellungen umwandeln (auch mit Trägerfilm), zurückholen, prüfen und herunterladen. Nichts soll nach dem Beenden liegen bleiben.
 
 ## Verhalten
-- **Start:** `vidstore serve [--host 127.0.0.1] [--port 3000] [--max-upload-mb 1024] [--max-workspace-mb 2048]`; `just serve` ruft das auf und reicht Optionen durch (Marcos Wunsch: `just serve --port 8080`). Standard nur `127.0.0.1`.
+- **Start:** `vidstore serve [--host 127.0.0.1] [--port 3000] [--max-upload-mb 1024] [--max-workspace-mb 2048] [--max-disk-mb 8192]` (letzteres seit Spec 11, S2); `just serve` ruft das auf und reicht Optionen durch (Marcos Wunsch: `just serve --port 8080`). Standard nur `127.0.0.1`.
 - **Arbeitsordner:** ein temporärer Ordner, beim Start angelegt, beim Beenden (normal oder Strg+C) gelöscht. Dateien liegen unter zufälliger ID (`uuid4().hex`); der Originalname ist nur Datenfeld. Bei hartem Abbruch (kill -9) bleibt der Ordner liegen (bekannte Grenze; Pfad wird beim Start ausgegeben).
 - **Dateien:** hochladen (multipart), auflisten (ID, Name, Größe, Art `video`/`file`, Herkunft `upload`/`result`, Zeit), herunterladen (Originalname, sicher im `Content-Disposition`-Kopf), löschen.
 - **Grenzen:** hochgeladene Datei > 1 GB oder Summe der Uploads > 2 GB → `413` mit Meldung; die Teildatei wird entfernt. Leerer Dateiname → `400`. Ergebnisse von Aufträgen zählen nicht zur Grenze (A) – ein Video ist oft mehrfach so groß wie die Datei.
