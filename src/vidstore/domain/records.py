@@ -9,6 +9,7 @@ Pure: no codec, video or cli imports. Spec: docs/specs/05-strom.md
 
 import hashlib
 import struct
+import unicodedata
 from dataclasses import dataclass
 from typing import BinaryIO
 
@@ -24,6 +25,7 @@ _META_FRAMES_MAX = 2**16 - 1
 _FLAG_CARRIER = 0b1
 _NAME_BYTES_MAX = 255
 _FORBIDDEN_IN_NAME = ("/", "\\", "\x00")
+_BIDI_CONTROLS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 _HEX = frozenset("0123456789abcdef")
 _READ_BLOCK = 64 * 1024
 
@@ -97,6 +99,15 @@ def unpack_boot(data: bytes) -> BootRecord:
     return BootRecord(profile, meta_frames)
 
 
+def is_unsafe_name_char(char: str) -> bool:
+    """Characters that can change what a terminal shows or hide the real name (spec 11, S5).
+
+    Control characters (C0, DEL, C1), line and paragraph separators, bidirectional overrides.
+    Everything else (umlauts, emoji, CJK, no-break space, zero-width joiner) is allowed.
+    """
+    return unicodedata.category(char) in {"Cc", "Zl", "Zp"} or char in _BIDI_CONTROLS
+
+
 def _check_info(info: FileInfo) -> str | None:
     """Return a problem description, or None if the record is valid."""
     try:
@@ -107,6 +118,12 @@ def _check_info(info: FileInfo) -> str | None:
         return f"file name must have 1 to {_NAME_BYTES_MAX} bytes, got {name_bytes}"
     if info.name in {".", ".."} or any(c in info.name for c in _FORBIDDEN_IN_NAME):
         return f"file name {info.name!r} must be a plain name without path parts"
+    for char in info.name:
+        if is_unsafe_name_char(char):
+            return (
+                f"file name {info.name!r} must not contain control characters "
+                f"(found U+{ord(char):04X})"
+            )
     if info.size < 0:
         return f"file size must not be negative, got {info.size}"
     if len(info.sha256) != 64 or not set(info.sha256) <= _HEX:
@@ -124,7 +141,7 @@ def unpack_meta(data: bytes) -> FileInfo:
     """Parse and validate a META record. Raises ``StreamError`` instead of returning it."""
     try:
         info = msgspec.msgpack.decode(data, type=FileInfo)
-    except msgspec.MsgspecError as error:
+    except (msgspec.MsgspecError, UnicodeDecodeError) as error:  # bad UTF-8 is not a MsgspecError
         raise StreamError(f"invalid file metadata in the video: {error}") from None
     if problem := _check_info(info):
         raise StreamError(f"invalid file metadata in the video: {problem}")

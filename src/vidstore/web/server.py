@@ -34,6 +34,7 @@ from vidstore.domain.profiles import (
     check_strength,
     resolve_profile,
 )
+from vidstore.domain.records import is_unsafe_name_char
 from vidstore.service.pipeline import Carrier
 from vidstore.service.transcoder import VideoTranscoder
 from vidstore.web.jobs import Job, JobOutcome, JobRunner, Report, estimate_remaining
@@ -116,8 +117,10 @@ def _profile_json(profile: Profile) -> dict[str, Any]:
 
 
 def base_name(name: str) -> str:
-    """Last path component of an uploaded name (browsers may send paths)."""
-    last = re.split(r"[\\/]", name.strip())[-1].strip()
+    """Last path component of an uploaded name (browsers may send paths), with control
+    characters replaced by ``_`` so that the name can be stored in a video (spec 11, S5)."""
+    last = re.split(r"[\\/]", name.strip())[-1]
+    last = "".join("_" if is_unsafe_name_char(char) else char for char in last).strip()
     return "file" if last in {"", ".", ".."} else last
 
 

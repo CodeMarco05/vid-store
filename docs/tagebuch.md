@@ -135,6 +135,6 @@ Ausführliches Prompt-/Ablaufprotokoll: `project-course/`.
 - **Autor:** Marco Brandt
 - **Story / Commit / MR:** Story 13, Spec 11; ein Commit je Befund (siehe Git-Verlauf). Eintrag: `project-course/entries/022-haertung.md`
 - **An den Agenten gegeben:** Die Befunde aus der Sicherheitsanalyse der Reihe nach beheben, jeden Schritt von einem zweiten Agenten prüfen lassen. Modus Agent, Claude Sonnet 5.5 plus ein Prüf-Agent je Schritt.
-- **Ergebnis (laufend):** S1 behoben: Der Decoder zählt fehlende Bilder, statt sie aufzulisten. Eine behauptete Größe von 10¹⁵ Byte, die vorher über 5 Minuten hing, scheitert jetzt nach 4 ms mit 1,8 MB Speicher.
+- **Ergebnis (laufend):** S1 behoben: Der Decoder zählt fehlende Bilder, statt sie aufzulisten. Eine behauptete Größe von 10¹⁵ Byte, die vorher über 5 Minuten hing, scheitert jetzt nach 4 ms mit 1,8 MB Speicher. S5 behoben: Steuerzeichen und Richtungsumschalter im gespeicherten Dateinamen werden abgelehnt (Web: durch `_` ersetzt); dabei fand der Test zu einem Hinweis des Prüf-Agenten einen echten Absturz (ungültiges UTF-8 im Namen).
 - **Entscheidung:** Bei S1 bewusst vom Vorschlag der Analyse abgewichen: Die Zusatzregel „DATA-Index über der Bildzahl ablehnen“ entfällt, weil Zählen genügt und die Regel echte Videos mit langer Lücke abweisen könnte.
-- **Nächstes Mal:** S5 (Steuerzeichen im Namen), S6 (CLI-Fehler), S3, S2, S4, S7.
+- **Nächstes Mal:** S6 (CLI-Fehler), S3, S2, S4, S7. Fehler des Agenten bisher: zuerst auf `main` statt `dev` committet (vor dem Push bemerkt); unsichtbare Richtungszeichen versehentlich in drei Testdateien geschrieben (gefunden, bereinigt, mit einem Test abgesichert).

@@ -24,7 +24,7 @@ Schweregrad: **hoch** = fremde Eingabe kann Absturz, Einfrieren oder Datenzugrif
 | S2 | mittel | Ergebnisse von Aufträgen zählen nicht zur Grenze (Datenträger kann volllaufen) | offen |
 | S3 | mittel | Gesamtgrenze für Uploads lässt sich mit parallelen Uploads umgehen | offen |
 | S4 | mittel | Warteschlange und Auftragsliste wachsen unbegrenzt | offen |
-| S5 | mittel | Steuerzeichen im gespeicherten Dateinamen erreichen das Terminal | offen |
+| S5 | mittel | Steuerzeichen im gespeicherten Dateinamen erreichen das Terminal | **behoben** (Spec 11) |
 | S6 | niedrig | CLI zeigt bei Betriebssystemfehlern einen langen Traceback | offen |
 | S7 | niedrig | Aufträge sind nicht abbrechbar, kein Zeitlimit | offen |
 
@@ -96,3 +96,4 @@ Schweregrad: **hoch** = fremde Eingabe kann Absturz, Einfrieren oder Datenzugrif
 
 Jede Behebung folgt dem üblichen Ablauf: Spec, Tests (der Befund wird zum Regressionstest), Code, `just check`, Mutationsprobe.
 - **Umsetzung (Spec 11, S1):** `_Missing` in `codec/stream.py` zählt und merkt sich nur die ersten 10 Indizes; Meldungen unverändert. Die vorgeschlagene Zusatzregel (Index über der Bildzahl ablehnen) wurde **nicht** umgesetzt: Zählen genügt und die Regel könnte echte Videos mit langer Lücke mit anderer Meldung ablehnen. Nachmessung: behauptete Größe 10¹⁵ Byte ohne Daten → Fehler nach 4 ms, Spitzenspeicher 1,8 MB; ein Bild mit Index 4.294.967.295 → 5 ms, 1,8 MB. Regressionstests: `tests/codec/test_stream_limits.py`.
+- **Umsetzung (Spec 11, S5):** `is_unsafe_name_char` in `domain/records.py` lehnt Steuerzeichen (C0, DEL, C1), Zeilen-/Absatztrenner und die neun Richtungsumschalter in Namen ab (Encode: `InvalidParameterError`, Decode: `StreamError`, Meldung zeigt den Namen maskiert). In der Weboberfläche ersetzt `base_name` solche Zeichen im gespeicherten Namen durch `_`. Erlaubt bleiben Umlaute, Emoji, CJK, geschütztes Leerzeichen und Zero-Width-Joiner. Bei der Prüfung durch den zweiten Agenten kam ein weiterer Absturz zutage: Ungültiges UTF-8 im Namen löste in `unpack_meta` einen `UnicodeDecodeError` statt eines `StreamError` aus (Traceback in der CLI, „internal error“ im Web-Auftrag); ebenfalls behoben. Regressionstests: `tests/domain/test_name_safety.py`, `tests/codec/test_stream_names.py`, `tests/web/test_name_sanitising.py`; zusätzlich `tests/test_source_hygiene.py` gegen unsichtbare Zeichen im Quelltext.

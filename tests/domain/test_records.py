@@ -108,7 +108,13 @@ def test_unpack_boot_rejects_unknown_flags_and_wrong_length() -> None:
 
 @given(
     name=st.text(
-        alphabet=st.characters(codec="utf-8", exclude_characters="/\\\x00"),
+        # spec 11 S5: control characters, line/paragraph separators and bidirectional
+        # overrides are not allowed in names (the generator used to allow them)
+        alphabet=st.characters(
+            codec="utf-8",
+            exclude_characters="/\\\x00\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069",
+            exclude_categories=["Cc", "Zl", "Zp"],
+        ),
         min_size=1,
         max_size=60,
     ).filter(lambda n: n not in {".", ".."}),

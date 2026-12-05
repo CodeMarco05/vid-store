@@ -25,7 +25,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
 - Einmalige Handmessung nach der Behebung (nicht als Test, weil ein Rückfall den Rechner lahmlegen würde): behauptete Größe 10¹⁵ Byte und Index 4.294.967.295.
 
 ## S5 – Steuerzeichen im gespeicherten Dateinamen
-**Status: offen.**
+**Status: umgesetzt (2026-12-05).** Bei der Umsetzung ergänzt (A): `tests/test_source_hygiene.py` prüft, dass keine Quelldatei unsichtbare oder richtungsändernde Zeichen enthält (beim Schreiben der Tests waren solche Zeichen versehentlich in drei Testdateien gelandet). Ein bestehender Test wurde bewusst angepasst, weil sich die Regel ändert: der Namensgenerator in `test_meta_round_trip` schließt jetzt Steuerzeichen aus.
 - **Regel:** Ein Dateiname im Video (META) und beim Encode darf keine Steuerzeichen enthalten: Unicode-Kategorie `Cc` (U+0000–U+001F, U+007F–U+009F), Zeilen-/Absatztrenner `Zl`/`Zp` (U+2028/2029) und die Richtungsumschalter U+202A–U+202E, U+2066–U+2069 (A). Andere Zeichen (Umlaute, Emoji, CJK, geschütztes Leerzeichen U+00A0) bleiben erlaubt.
 - Encode: `InvalidParameterError`; Decode: `StreamError` (wie bei den anderen Namensregeln); Meldung zeigt den Namen als `repr` (maskiert).
 - **Weboberfläche (A):** Beim Hochladen werden solche Zeichen im gespeicherten Namen durch `_` ersetzt (`base_name`), damit Dateien mit ungewöhnlichem Namen nicht unbrauchbar werden.
@@ -34,6 +34,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
   2. Namen mit Umlauten, Emoji und CJK bleiben erlaubt (Round-Trip).
   3. Ein Video mit Steuerzeichen im Namen (von Hand gebaut) wird bei `decode` mit `StreamError` abgelehnt, nichts wird geschrieben, die Ausgabe enthält keine Steuerzeichen.
   4. Upload mit Name `a\x1b[31mb.txt` wird als `a_[31mb.txt` gespeichert und kann encodiert werden.
+  5. Ein Name, der kein gültiger UTF-8-Text ist (rohes msgpack), ergibt `StreamError` statt `UnicodeDecodeError` (bei der Prüfung gefunden).
 
 ## S6 – CLI zeigt bei Betriebssystemfehlern keinen Traceback
 **Status: offen.**
