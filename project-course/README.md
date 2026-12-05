@@ -35,3 +35,4 @@ Our running record of what happened in this project: what we asked the AI, what 
 | 019 | 2026-11-13 | Job progress and remaining-time estimate in the web UI | Marco (with Claude) | – |
 | 020 | 2026-11-13 | Container image, compose, manual CI build to the registry, README quickstarts | Carlo (with Claude) | – |
 | 021 | 2026-12-05 | Security and stability analysis (measured findings S1–S7) | Marco (with Claude) | – |
+| 022 | 2026-12-05 | Hardening S1–S7, one finding at a time with a reviewer agent per step | Marco (with Claude) | – |

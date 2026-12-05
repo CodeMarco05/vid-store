@@ -289,10 +289,31 @@ def _boot_at(image: Image, size: tuple[int, int]) -> BootRecord | None:
     return boot
 
 
-def _missing_message(missing: list[int], total: int) -> str:
-    shown = ", ".join(str(i) for i in missing[:_MISSING_SHOWN])
-    more = ", ..." if len(missing) > _MISSING_SHOWN else ""
-    return f"missing data frames: {shown}{more} ({len(missing)} of {total})"
+class _Missing:
+    """Missing data frames: how many, and the first few indices. Never a full list.
+
+    The expected number of frames comes from the (untrusted) video, so it must not decide
+    how much memory or time is spent on gaps (spec 11, S1).
+    """
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.first: list[int] = []
+
+    def add(self, start: int, stop: int) -> None:
+        """Frames ``start`` to ``stop`` (exclusive) are missing; an empty range is ignored."""
+        if stop <= start:
+            return
+        self.count += stop - start
+        room = _MISSING_SHOWN - len(self.first)
+        if room > 0:
+            self.first.extend(range(start, min(stop, start + room)))
+
+
+def _missing_message(missing: _Missing, total: int) -> str:
+    shown = ", ".join(str(i) for i in missing.first)
+    more = ", ..." if missing.count > _MISSING_SHOWN else ""
+    return f"missing data frames: {shown}{more} ({missing.count} of {total})"
 
 
 class _Decoder:
@@ -318,7 +339,7 @@ class _Decoder:
         self.data_count = 0
         self.last = -1  # position of the last accepted message
         self.last_payload = b""
-        self.missing: list[int] = []
+        self.missing = _Missing()
         self.digest = hashlib.sha256()
 
     def run(self, frames: Iterator[Image]) -> FileInfo:
@@ -361,7 +382,7 @@ class _Decoder:
         if position > self.last + 1:
             if self.last + 1 < self.meta_count:
                 raise StreamError("file metadata frames are missing or unreadable")
-            self.missing.extend(range(self.last + 1 - self.meta_count, message.index))
+            self.missing.add(self.last + 1 - self.meta_count, message.index)
         self.last = position
         self.last_payload = message.payload
         if is_meta:
@@ -391,7 +412,7 @@ class _Decoder:
             raise StreamError(
                 f"data frame {index} has {len(message.payload)} bytes, expected {expected}"
             )
-        if not self.missing:
+        if not self.missing.count:
             self.sink.write(message.payload)
             self.digest.update(message.payload)
 
@@ -401,8 +422,8 @@ class _Decoder:
                 f"the video ends before the file metadata is complete "
                 f"({len(self.meta_parts)} of {self.meta_count} metadata frames)"
             )
-        self.missing.extend(range(self.last + 1 - self.meta_count, self.data_count))
-        if self.missing:
+        self.missing.add(self.last + 1 - self.meta_count, self.data_count)
+        if self.missing.count:
             raise StreamError(_missing_message(self.missing, self.data_count))
         if self.digest.hexdigest() != self.info.sha256:
             raise StreamError("sha256 of the restored data does not match: the video is damaged")

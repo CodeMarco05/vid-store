@@ -1,6 +1,6 @@
 # Sicherheits- und Stabilitätsanalyse – vidstore
 
-**Stand:** 2026-12-05 · **Autor:** Marco Brandt (Auftrag und Auswertung), durchgeführt mit dem Agenten (Claude Sonnet 5.5) · **Status:** Befunde gemessen, **noch nicht behoben**. Am Produkt wurde dabei nichts geändert.
+**Stand:** 2026-12-05 · **Autor:** Marco Brandt (Auftrag und Auswertung), durchgeführt mit dem Agenten (Claude Sonnet 5.5) · **Status:** Befunde gemessen; Behebung läuft Befund für Befund (siehe Spalte „Status“ und `docs/specs/11-haertung.md`). Die Analyse selbst hat am Produkt nichts geändert.
 Ablauf und Prompts: `project-course/entries/021-sicherheitsanalyse.md`.
 
 ## Auftrag und Vorgehen
@@ -20,7 +20,7 @@ Schweregrad: **hoch** = fremde Eingabe kann Absturz, Einfrieren oder Datenzugrif
 
 | ID | Grad | Befund | Status |
 |---|---|---|---|
-| S1 | hoch | Decoder baut eine Liste aller fehlenden Bilder aus ungeprüften Angaben im Video | offen |
+| S1 | hoch | Decoder baut eine Liste aller fehlenden Bilder aus ungeprüften Angaben im Video | **behoben** (Spec 11) |
 | S2 | mittel | Ergebnisse von Aufträgen zählen nicht zur Grenze (Datenträger kann volllaufen) | offen |
 | S3 | mittel | Gesamtgrenze für Uploads lässt sich mit parallelen Uploads umgehen | offen |
 | S4 | mittel | Warteschlange und Auftragsliste wachsen unbegrenzt | offen |
@@ -95,3 +95,4 @@ Schweregrad: **hoch** = fremde Eingabe kann Absturz, Einfrieren oder Datenzugrif
 3. **S2, S4, S7** (Grenzen für Ergebnisse und Warteschlange, Abbruch von Aufträgen; zusammen planen).
 
 Jede Behebung folgt dem üblichen Ablauf: Spec, Tests (der Befund wird zum Regressionstest), Code, `just check`, Mutationsprobe.
+- **Umsetzung (Spec 11, S1):** `_Missing` in `codec/stream.py` zählt und merkt sich nur die ersten 10 Indizes; Meldungen unverändert. Die vorgeschlagene Zusatzregel (Index über der Bildzahl ablehnen) wurde **nicht** umgesetzt: Zählen genügt und die Regel könnte echte Videos mit langer Lücke mit anderer Meldung ablehnen. Nachmessung: behauptete Größe 10¹⁵ Byte ohne Daten → Fehler nach 4 ms, Spitzenspeicher 1,8 MB; ein Bild mit Index 4.294.967.295 → 5 ms, 1,8 MB. Regressionstests: `tests/codec/test_stream_limits.py`.
