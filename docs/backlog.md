@@ -93,3 +93,5 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
 
 ## Story 11 – Optionale Beschleunigung
 - [ ] Frames parallel rendern, abgebrochene Encodes fortsetzen
+  - Versuch 2026-12-06 (nur gemessen, nichts übernommen; Eintrag `project-course/entries/023-paralleles-rendern.md`): 1 MB, `bw-hd`, 10 Kerne. Encode ohne Selbstprüfung 9,8 s → 6,5 s (1,5×, ab 2 Prozessen keine Steigerung), Decode 7,6 s → 3,2 s (2,4× mit 4 Prozessen), Standard-`encode` mit Selbstprüfung 17,5 s → 10,1 s (1,7×). Die parallel erzeugten Videos sind **byte-identisch** zum seriellen.
+  - Vor einer Umsetzung nötig: Spec (Prozesszahl/Option, Abbruch nach S7 und Plattengrenze nach S2 müssen den Pool beenden, Speicher ≈ 2 × Prozesse × 6 MB). Ungetestet: kompiliertes Reed-Solomon, Hochskalieren der Zellen durch PyAV, Shared Memory.
