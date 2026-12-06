@@ -37,6 +37,6 @@ Lizenzen: PyAV (BSD-3) bündelt FFmpeg mit libx264 (GPL). Für die Weitergabe de
 ## 7. Offene Punkte und Grenzen (Autoren: beide)
 - Die Specs 01–11 sind umgesetzt, aber noch nicht von beiden Personen freigegeben (Namen und Datum fehlen in jeder Spec).
 - Das Kurskriterium „persistente Daten“ ist nicht erfüllt: vidstore ist zustandslos (`docs/steckbrief.md`, `docs/projekt-briefing.md` §9).
-- Der Test mit einer echten Videoplattform wurde extern von Marco durchgeführt und validiert. Es gibt dafür keinen automatischen Test im Repository, nur Messungen (Backlog Story 6).
+- Der echte Upload bei YouTube, WhatsApp und Instagram wurde am 2026-12-06 extern von Marco durchgeführt; es funktionierte auf allen drei Plattformen wie gewollt. Es gibt dafür keinen automatischen Test im Repository, nur Messungen (Backlog Story 6).
 - Der erste Lauf des manuellen CI-Jobs `build-image` in GitLab wurde nicht beobachtet; Kaniko ist archiviert.
 - Parallelisierung wurde gemessen (bis 1,7×), aber nicht übernommen (Backlog Story 11).

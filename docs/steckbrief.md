@@ -35,7 +35,7 @@ Technikinteressierte und Studierende, die Grenzen messen wollen: wie viele Bits 
 
 ## Risiken und offene Fragen
 - Persistente Daten (siehe oben) – Hauptrisiko für die Bewertung.
-- Plattformkompression ist verlustbehaftet und unvorhersehbar: gemessen (Backlog Story 6) und extern von Marco mit einer Plattform getestet und validiert; eine Plattform kann Videos trotzdem anders neu kodieren oder löschen.
+- Plattformkompression ist verlustbehaftet und unvorhersehbar: gemessen (Backlog Story 6) und am 2026-12-06 extern von Marco mit echten Uploads bei YouTube, WhatsApp und Instagram getestet, mit dem Ergebnis, dass es auf allen dreien wie gewollt funktioniert; eine Plattform kann Videos trotzdem anders neu kodieren oder löschen.
 - Lizenz: PyAV (BSD-3) bündelt FFmpeg 9.0.2 mit dem Encoder libx264, und x264 steht unter der GPL. Für die Weitergabe des Container-Images ist das rechtlich nicht geprüft.
 - Nutzungsbedingungen von Videoplattformen.
 - Specs 01–11 sind umgesetzt, aber noch nicht von beiden Teammitgliedern freigegeben.

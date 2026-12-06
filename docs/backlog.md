@@ -45,7 +45,7 @@ Als Nutzer will ich Farbtiefe, Zellgröße, Auflösung, fps, Wiederholung und Fe
 Als Nutzer will ich ein Preset, das eine Plattform-Neukodierung übersteht.
 - [x] `youtube` übersteht eine Neukodierung mit x264 bis CRF 45, auch auf 720p/480p verkleinert, bitgenau (Messung am 2026-12-06 mit 12 KB Testdaten, einzelne Läufe, kein automatischer Test; automatisch belegt ist die Neukodierung auf 720p/480p bei CRF 28, siehe Story 8)
 - [x] Bewusst schwache Einstellungen (`bw-hd` und `color-hd` bei CRF 51 oder auf 360p/480p verkleinert) scheitern laut („file metadata frames are missing or unreadable“), nie mit falschen Daten (Messung am 2026-12-06, kein automatischer Test; der Grundsatz „lieber laut als falsch“ ist durch die Tests der Specs 01, 02 und 05 belegt)
-- [x] Test mit einer echten Plattform: extern von Marco durchgeführt und validiert (kein automatischer Test, nicht im Repository belegt)
+- [x] Echter Upload bei YouTube, WhatsApp und Instagram: von Marco am 2026-12-06 extern durchgeführt; Ergebnis: funktioniert wie gewollt auf allen drei Plattformen (kein automatischer Test, nicht im Repository belegt)
 
 ## Story 7 – `verify`, `info`, Fortschritt, Fehlermeldungen
 Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.

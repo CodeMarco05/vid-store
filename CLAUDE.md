@@ -76,7 +76,7 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 ## Open points
 - Specs 01–11 are implemented but still unapproved by both members (names and date missing in each spec).
 - Persistent-data criterion (briefing §9, steckbrief): unmet, needs a team/lecturer decision.
-- Real platform behaviour: tested externally by Marco and validated; measurements are in backlog Story 6, there is no automated test for it.
+- Real platform behaviour: real uploads to YouTube, WhatsApp and Instagram tested externally by Marco on 2026-12-06, worked as intended on all three; measurements are in backlog Story 6, there is no automated test for it.
 - Container: the first run of the manual CI job `build-image` in GitLab was not observed by the agent. Kaniko v1.23.2 is archived upstream.
 - Licence: PyAV bundles FFmpeg with libx264 (GPL); distributing the container image is not legally reviewed.
 - Security: `docs/sicherheit.md` has all findings S1–S7 fixed; low leftovers and the dropped cross-site checks are noted there. Starlette suggests `httpx2` for its TestClient, provenance not checked, still on `httpx`.
