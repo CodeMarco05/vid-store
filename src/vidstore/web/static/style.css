@@ -175,6 +175,7 @@ td .button { padding: 6px 10px; font-size: 12px; margin: 2px 4px 2px 0; }
 .status-done { color: var(--ok); }
 .job-progress { width: 100%; height: 10px; accent-color: var(--ink); margin: 4px 0; }
 .status-failed { color: var(--bad); }
+.status-cancelled { color: var(--ink-soft); }
 .empty { color: var(--ink-soft); }
 
 .message {

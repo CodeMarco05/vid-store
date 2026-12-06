@@ -17,7 +17,7 @@ from typing import Literal
 from vidstore.domain.errors import InvalidParameterError, VidstoreError
 
 JobKind = Literal["encode", "decode", "verify"]
-JobStatus = Literal["queued", "running", "done", "failed"]
+JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 Report = Callable[[str, int, int | None], None]  # (phase, done, total) while a job runs
 
 _log = logging.getLogger(__name__)
@@ -44,6 +44,7 @@ class Job:
     phase: str | None = None  # e.g. encoding, checking, decoding
     done: int = 0  # frames processed
     total: int | None = None  # frames expected, None while unknown
+    cancel_requested: bool = False  # a running job stops at its next progress report
 
 
 def estimate_remaining(elapsed: float, done: int, total: int | None) -> float | None:
@@ -55,11 +56,19 @@ def estimate_remaining(elapsed: float, done: int, total: int | None) -> float | 
 
 
 _Work = Callable[[Report], JobOutcome]
-_FINISHED: tuple[JobStatus, ...] = ("done", "failed")
+_FINISHED: tuple[JobStatus, ...] = ("done", "failed", "cancelled")
 
 
 class QueueFullError(VidstoreError):
     """Too many jobs are waiting; a new one is refused (spec 11, S4)."""
+
+
+class JobAlreadyFinishedError(VidstoreError):
+    """The job has ended already and cannot be cancelled (spec 11, S7)."""
+
+
+class JobCancelledError(VidstoreError):
+    """Raised inside a running job at a progress report after it was cancelled."""
 
 
 class JobRunner:
@@ -108,6 +117,34 @@ class JobRunner:
             jobs = sorted(self._jobs.values(), key=lambda job: job.created)
             return [Job(**vars(job)) for job in jobs]
 
+    def cancel(self, job_id: str) -> Job:
+        """Cancel a job: a waiting job at once, a running one at its next progress report.
+
+        Raises ``KeyError`` for an unknown id and ``JobAlreadyFinishedError`` for a job that
+        has ended. Returns a copy of the job.
+        """
+        with self._lock:
+            job = self._jobs[job_id]
+            if job.status in _FINISHED:
+                raise JobAlreadyFinishedError(f"the job already finished ({job.status})")
+            if job.status == "queued":
+                job.status = "cancelled"
+                job.finished = time.time()
+            else:
+                job.cancel_requested = True
+            snapshot = Job(**vars(job))
+        self._prune()
+        return snapshot
+
+    def _start(self, job: Job) -> bool:
+        """Mark a waiting job as running; False if it was cancelled in the meantime."""
+        with self._lock:
+            if job.status != "queued":
+                return False
+            job.status = "running"
+            job.started = time.time()
+            return True
+
     def _prune(self) -> None:
         """Forget the oldest finished jobs beyond ``max_finished``."""
         with self._lock:
@@ -137,13 +174,18 @@ class JobRunner:
             job, work = item
             if self._stopped:
                 break
-            self._update(job, status="running", started=time.time())
+            if not self._start(job):
+                continue  # cancelled while it waited
 
             def report(phase: str, done: int, total: int | None, job: Job = job) -> None:
                 self._update(job, phase=phase, done=done, total=total)
+                if job.cancel_requested:
+                    raise JobCancelledError("cancelled")
 
             try:
                 outcome = work(report)
+            except JobCancelledError:
+                self._update(job, status="cancelled", finished=time.time())
             except VidstoreError as error:
                 self._update(job, status="failed", error=str(error), finished=time.time())
             except Exception as error:  # keep the worker alive, never leak details

@@ -298,7 +298,7 @@ function elapsed(job) {
 // Status cell of a running job: phase, bar, percent and the estimated time left.
 function runningStatus(job) {
   const cell = element("td");
-  const phase = job.phase || "starting";
+  const phase = job.cancel_requested ? "cancelling…" : job.phase || "starting";
   if (job.total === null) {
     const what = job.done > 0 ? `${phase} · searching header (${job.done} frames)` : phase;
     cell.append(element("div", what, "status-running"));
@@ -335,7 +335,20 @@ async function refreshJobs() {
     const status = job.status === "running" ? runningStatus(job) : element("td", job.status, `status-${job.status}`);
     row.append(status, element("td", elapsed(job)));
     const result = element("td");
-    if (job.status === "failed") result.append(element("span", job.error, "status-failed"));
+    if (job.status === "queued" || job.status === "running") {
+      const cancel = element("button", "Cancel", "button secondary");
+      cancel.type = "button";
+      cancel.disabled = Boolean(job.cancel_requested);
+      cancel.addEventListener("click", async () => {
+        try {
+          await api("POST", `/api/jobs/${job.id}/cancel`);
+        } catch (error) {
+          message(error.message, true); // e.g. the job ended just before the click
+        }
+        await refreshJobs();
+      });
+      result.append(cancel);
+    } else if (job.status === "failed") result.append(element("span", job.error, "status-failed"));
     else if (job.kind === "verify" && job.status === "done") {
       result.append(element("span", job.matches ? "matches" : "does not match",
         job.matches ? "status-done" : "status-failed"));

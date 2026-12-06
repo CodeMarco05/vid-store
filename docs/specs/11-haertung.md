@@ -76,7 +76,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
   3. API: Ablehnung → HTTP 429, `{"error": …}`.
 
 ## S7 – Aufträge abbrechbar
-**Status: offen.**
+**Status: umgesetzt (2026-12-05).** Umsetzung: neuer Status `cancelled` (zählt als fertig für S4), `JobRunner.cancel`, Abbruch laufender Aufträge über eine Ausnahme im Fortschrittsaufruf (`JobCancelledError`), die Transcoder und Web-Schicht wie jeden Fehler aufräumen; `POST /api/jobs/{id}/cancel` und ein Knopf „Cancel“ auf der Seite. Ein laufender Auftrag ohne weiteren Fortschrittsaufruf läuft bis zum Ende (dokumentiert und getestet).
 - **Regel:** Wartende Aufträge werden sofort `cancelled`, laufende beim nächsten Fortschrittsaufruf (also nach höchstens einem Bild; der erste Hash-Durchlauf von `encode` meldet keinen Fortschritt, dort kann es länger dauern). Teildateien werden entfernt wie bei jedem Fehler. `POST /api/jobs/{id}/cancel` → 200 mit dem Auftrag; unbekannt → 404; schon beendet → 409. Die Seite bekommt einen Knopf „Cancel“ bei wartenden und laufenden Aufträgen. Ein Zeitlimit wird **nicht** eingeführt (A): Abbrechen von Hand reicht für lokale Nutzung.
 - **Akzeptanzkriterien**
   1. Wartender Auftrag → `cancelled`, seine Arbeit läuft nie.

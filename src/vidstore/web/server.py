@@ -41,6 +41,7 @@ from vidstore.service.pipeline import Carrier
 from vidstore.service.transcoder import VideoTranscoder
 from vidstore.web.jobs import (
     Job,
+    JobAlreadyFinishedError,
     JobOutcome,
     JobRunner,
     QueueFullError,
@@ -215,6 +216,10 @@ def create_app(
     def _too_large(request: Request, error: TooLargeError) -> JSONResponse:
         return _error(413, str(error))
 
+    @app.exception_handler(JobAlreadyFinishedError)
+    def _already_finished(request: Request, error: JobAlreadyFinishedError) -> JSONResponse:
+        return _error(409, str(error))
+
     @app.exception_handler(QueueFullError)
     def _queue_full(request: Request, error: QueueFullError) -> JSONResponse:
         return _error(429, str(error))
@@ -295,6 +300,13 @@ def create_app(
     def get_job(job_id: str) -> dict[str, Any]:
         try:
             return _job_json(runner.get(job_id))
+        except KeyError:
+            raise HTTPException(404, f"no such job: {job_id}") from None
+
+    @app.post("/api/jobs/{job_id}/cancel")
+    def cancel_job(job_id: str) -> dict[str, Any]:
+        try:
+            return _job_json(runner.cancel(job_id))
         except KeyError:
             raise HTTPException(404, f"no such job: {job_id}") from None
 

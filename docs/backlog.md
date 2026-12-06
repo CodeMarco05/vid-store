@@ -88,7 +88,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
 - [x] S4 (mittel): Warteschlange begrenzen, fertige Aufträge entfernen
 - [x] S5 (mittel): Steuerzeichen in gespeicherten Dateinamen ablehnen (Web: durch `_` ersetzen)
 - [x] S6 (niedrig): CLI fängt `OSError`, kein Traceback
-- [ ] S7 (niedrig): Aufträge abbrechbar, Zeitlimit
+- [x] S7 (niedrig): Aufträge abbrechbar (Zeitlimit bewusst nicht)
 - Spec: [`11-haertung.md`](specs/11-haertung.md) (Entwurf, Abschnitt je Befund, Freigabe ausstehend)
 
 ## Story 11 – Optionale Beschleunigung
