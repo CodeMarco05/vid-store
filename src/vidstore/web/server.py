@@ -39,7 +39,14 @@ from vidstore.domain.profiles import (
 from vidstore.domain.records import is_unsafe_name_char
 from vidstore.service.pipeline import Carrier
 from vidstore.service.transcoder import VideoTranscoder
-from vidstore.web.jobs import Job, JobOutcome, JobRunner, Report, estimate_remaining
+from vidstore.web.jobs import (
+    Job,
+    JobOutcome,
+    JobRunner,
+    QueueFullError,
+    Report,
+    estimate_remaining,
+)
 from vidstore.web.workspace import StoredFile, TooLargeError, UnknownFileError, Workspace
 
 STATIC = Path(__file__).parent / "static"
@@ -207,6 +214,10 @@ def create_app(
     @app.exception_handler(TooLargeError)
     def _too_large(request: Request, error: TooLargeError) -> JSONResponse:
         return _error(413, str(error))
+
+    @app.exception_handler(QueueFullError)
+    def _queue_full(request: Request, error: QueueFullError) -> JSONResponse:
+        return _error(429, str(error))
 
     @app.exception_handler(VidstoreError)
     def _expected(request: Request, error: VidstoreError) -> JSONResponse:

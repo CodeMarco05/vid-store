@@ -85,7 +85,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
 - [x] S1 (hoch): Decoder zählt fehlende Bilder statt sie aufzulisten (Zusatzregel „Index über der Bildzahl“ bewusst nicht umgesetzt)
 - [x] S2 (mittel): Gesamtgrenze auch für Ergebnisse, freien Datenträger prüfen (`--max-disk-mb`)
 - [x] S3 (mittel): Upload-Grenze unter Sperre reservieren (parallele Uploads)
-- [ ] S4 (mittel): Warteschlange begrenzen, fertige Aufträge entfernen
+- [x] S4 (mittel): Warteschlange begrenzen, fertige Aufträge entfernen
 - [x] S5 (mittel): Steuerzeichen in gespeicherten Dateinamen ablehnen (Web: durch `_` ersetzen)
 - [x] S6 (niedrig): CLI fängt `OSError`, kein Traceback
 - [ ] S7 (niedrig): Aufträge abbrechbar, Zeitlimit

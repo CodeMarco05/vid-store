@@ -68,7 +68,7 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
   5. `vidstore serve --help` zeigt `--max-disk-mb` mit Standard 8192; ungültige Werte (0) werden abgelehnt.
 
 ## S4 – Warteschlange und Auftragsliste begrenzen
-**Status: offen.**
+**Status: umgesetzt (2026-12-05).** Bei der Umsetzung ergänzt: `JobRunner.list()` kopiert die Aufträge jetzt in einem gesperrten Schritt (vorher schlug es jede ID nach dem Entsperren nach und hätte mit dem Entfernen alter Aufträge gewettlaufen).
 - **Regel:** Höchstens 20 **wartende** Aufträge (A); der 21. wird mit `429` und Meldung abgelehnt (`QueueFullError`). Von den **fertigen** Aufträgen (`done`/`failed`/`cancelled`) bleiben die letzten 50 in der Liste (A); wartende und laufende werden nie entfernt.
 - **Akzeptanzkriterien**
   1. Bei laufendem Auftrag werden genau 20 weitere angenommen, der nächste abgelehnt; nach Ende eines Auftrags geht es wieder.

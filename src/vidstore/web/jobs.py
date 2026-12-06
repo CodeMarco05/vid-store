@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from vidstore.domain.errors import VidstoreError
+from vidstore.domain.errors import InvalidParameterError, VidstoreError
 
 JobKind = Literal["encode", "decode", "verify"]
 JobStatus = Literal["queued", "running", "done", "failed"]
@@ -55,10 +55,23 @@ def estimate_remaining(elapsed: float, done: int, total: int | None) -> float | 
 
 
 _Work = Callable[[Report], JobOutcome]
+_FINISHED: tuple[JobStatus, ...] = ("done", "failed")
+
+
+class QueueFullError(VidstoreError):
+    """Too many jobs are waiting; a new one is refused (spec 11, S4)."""
 
 
 class JobRunner:
-    def __init__(self) -> None:
+    """One worker thread. At most ``max_queued`` jobs wait; only the newest ``max_finished``
+    finished jobs are kept (waiting and running jobs are never removed)."""
+
+    def __init__(self, max_queued: int = 20, max_finished: int = 50) -> None:
+        for name, value in (("max_queued", max_queued), ("max_finished", max_finished)):
+            if value < 1:
+                raise InvalidParameterError(f"{name} must be at least 1, got {value}")
+        self.max_queued = max_queued
+        self.max_finished = max_finished
         self._jobs: dict[str, Job] = {}
         self._queue: queue.Queue[tuple[Job, _Work] | None] = queue.Queue()
         self._lock = threading.Lock()
@@ -75,6 +88,11 @@ class JobRunner:
         with self._lock:
             if self._stopped:
                 raise RuntimeError("job runner is stopped")
+            waiting = sum(1 for other in self._jobs.values() if other.status == "queued")
+            if waiting >= self.max_queued:
+                raise QueueFullError(
+                    f"too many waiting jobs ({self.max_queued}); wait until some have finished"
+                )
             job = Job(uuid.uuid4().hex, kind, label, "queued", time.time())
             self._jobs[job.id] = job
         self._queue.put((job, work))
@@ -86,9 +104,19 @@ class JobRunner:
             return Job(**vars(job))  # a copy: the worker keeps changing the original
 
     def list(self) -> list[Job]:
+        with self._lock:  # one locked step: a job may be pruned right after
+            jobs = sorted(self._jobs.values(), key=lambda job: job.created)
+            return [Job(**vars(job)) for job in jobs]
+
+    def _prune(self) -> None:
+        """Forget the oldest finished jobs beyond ``max_finished``."""
         with self._lock:
-            ids = sorted(self._jobs, key=lambda i: self._jobs[i].created)
-        return [self.get(i) for i in ids]
+            done = sorted(
+                (job for job in self._jobs.values() if job.status in _FINISHED),
+                key=lambda job: job.created,
+            )
+            for job in done[: max(0, len(done) - self.max_finished)]:
+                del self._jobs[job.id]
 
     def stop(self) -> None:
         """Finish the running job, drop the rest, end the worker thread."""
@@ -130,3 +158,4 @@ class JobRunner:
                     matches=outcome.matches,
                     finished=time.time(),
                 )
+            self._prune()
