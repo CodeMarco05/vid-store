@@ -110,7 +110,7 @@ Geschrieben wird immer in eine `.part`-Datei, die erst nach bestandener Prüfung
 | Teil | Inhalt |
 |---|---|
 | **BOOT** | feste Darstellung (1 Bit, Zelle 16, 32 Paritätsbytes), damit der Decoder die Einstellungen ohne Vorwissen lesen kann. 13 Byte: Formatversion, Farbtiefe, Zellgröße, fps, Wiederholung, Parität, Breite, Höhe, Zahl der META-Bilder, Flags (Trägerfilm) |
-| **META** | Dateiname, Größe und sha256 als msgpack (Name ohne Pfadteile und Steuerzeichen) |
+| **META** | Dateiname, Größe und sha256 als msgpack (ein Name mit Pfadtrenner, `.`/`..` oder Steuerzeichen wird beim Encode und beim Decode abgelehnt) |
 | **DATA** | die Datei, in Stücke gleicher Größe geteilt; das letzte ist kürzer |
 
 Jedes Bild enthält genau eine **Nachricht** fester Größe: `Sync 0xA5 · Typ · Index · Länge · CRC32 der Nutzdaten` (14 Byte Header, Big-Endian), dann die Nutzdaten, mit Nullen aufgefüllt. Das Sync-Byte stellt sicher, dass ein leeres weißes oder schwarzes Bild nie als gültige Nachricht durchgeht.
