@@ -74,11 +74,11 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 - Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
-- Specs 01–10 (chunking, error correction, CLI, raster, stream, video/pipeline, carrier film, rescaling, web UI, container) are implemented but still unapproved by both members.
-- Web UI: Starlette suggests `httpx2` for the TestClient – provenance not checked, still on `httpx`. Not measured: how quickly the page answers while a CPU-heavy job runs (pure-Python Reed-Solomon holds the GIL).
-- Container: first run of the manual CI job `build-image` in GitLab not observed yet (registry enabled? runner allows Kaniko?). Kaniko v1.23.2 is archived upstream – replace when a privileged/rootless-capable runner is available.
-- Security analysis `docs/sicherheit.md` (2026-12-05): 7 measured findings S1–S7 (backlog Story 13, `docs/specs/11-haertung.md`): S1 (decoder built a list of all missing frames from untrusted sizes/indices) S2 (results/disk not limited), S3 (parallel uploads exceeding the total limit), S4 (unbounded job queue and list), S5 (control characters in stored file names), S6 (CLI tracebacks on OS errors) and S7 (jobs cannot be cancelled) are fixed: all seven findings are done. Remaining from the analysis (low): `BrokenPipeError` when piping, Starlette's temporary upload spool outside the workspace, no job time limit. Cross-site (`Host`/`Origin`/CORS), security headers and a `--host` warning were dropped by team decision (the web UI only runs on localhost). Order of fixes is a team decision.
-- MVP path left: Story 6 (real platform re-encoding test), persistent-data criterion; speed-up (Story 11): parallel rendering was measured on 2026-12-06 (encode 1.5x, decode 2.4x, default encode with self-check 1.7x, byte-identical output, see `project-course/entries/023-paralleles-rendern.md`) but not adopted; needs a spec and a team decision.
-- Confirm idea + persistent-data criterion (briefing §9), team names, tech stack, build/test/check command, CI (`.gitlab-ci.yml`), README rewrite (currently the GitLab default).
-- Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout.
-- Submission deadline for week 5: check Moodle.
+- Specs 01–11 are implemented but still unapproved by both members (names and date missing in each spec).
+- Persistent-data criterion (briefing §9, steckbrief): unmet, needs a team/lecturer decision.
+- Real platform behaviour: tested externally by Marco and validated; measurements are in backlog Story 6, there is no automated test for it.
+- Container: the first run of the manual CI job `build-image` in GitLab was not observed by the agent. Kaniko v1.23.2 is archived upstream.
+- Licence: PyAV bundles FFmpeg with libx264 (GPL); distributing the container image is not legally reviewed.
+- Security: `docs/sicherheit.md` has all findings S1–S7 fixed; low leftovers and the dropped cross-site checks are noted there. Starlette suggests `httpx2` for its TestClient, provenance not checked, still on `httpx`.
+- Parallel rendering was measured and not adopted (backlog Story 11, `project-course/entries/023-paralleles-rendern.md`).
+- Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout. Submission deadline: check Moodle.

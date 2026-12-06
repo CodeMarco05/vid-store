@@ -1,7 +1,7 @@
 # Backlog – vidstore
 
 Reihenfolge = Entscheidung des Teams (oben zuerst). Jede Story vertikal geschnitten, mit 2–3 testbaren Akzeptanzkriterien.
-Sobald eine Spec existiert, leben die Kriterien dort; hier bleibt Story + Link. Stand: 2026-11-13. Haken = umgesetzt und durch Tests belegt.
+Sobald eine Spec existiert, leben die Kriterien dort; hier bleibt Story + Link. Stand: 2026-12-06 (Abschluss). Haken = umgesetzt und belegt; wo der Beleg kein automatischer Test ist (Messung, externer Test), steht das dabei. Nicht Umgesetztes wurde gestrichen.
 
 ## Story 0 – Walking Skeleton
 Als Team will ich die dünnste Scheibe durch alle Komponenten, die mit einem Befehl baut, testet und startet, damit wir von Tag 1 lauffähig sind.
@@ -25,8 +25,7 @@ Als Nutzer will ich, dass ein Block als Raster großer Zellen in ein Bild geschr
 - [x] Lesen aus der Zellmitte mit Schwellenwert; robust gegen Rauschen, weiche und zerstörte Zellkanten, Kontrastverlust (1 und 3 Bit)
 - [x] Kapazität (Bytes je Bild) berechnet und getestet (`domain/capacity.grid_shape`)
 - [x] Einbindung in Strom (Spec 05) und Video (Spec 06)
-- Strom: Spec [`05-strom.md`](specs/05-strom.md) (Entwurf, umgesetzt, Freigabe ausstehend): `domain/records.py` (BOOT/META), `codec/stream.py` (Bilderfolge ↔ Datei, Wiederholung, Lücken, sha256); im Speicher getestet, Video folgt (Teilschritt 3)
-- Spec: [`04-raster.md`](specs/04-raster.md) (Entwurf, Freigabe ausstehend). Bekannte Grenze: 2 Bit nicht robust gegen Kontrastverlust.
+- Specs: [`04-raster.md`](specs/04-raster.md) und [`05-strom.md`](specs/05-strom.md) (umgesetzt, Freigabe ausstehend); `domain/records.py` (BOOT/META), `codec/stream.py` (Bilderfolge ↔ Datei, Wiederholung, Lücken, sha256). Bekannte Grenze: 2 Bit nicht robust gegen Kontrastverlust.
 
 ## Story 4 – Streaming und sichere Ausgabe
 Als Nutzer will ich sehr große Dateien verarbeiten, ohne dass Speicher oder halbe Ausgaben zum Problem werden.
@@ -44,9 +43,9 @@ Als Nutzer will ich Farbtiefe, Zellgröße, Auflösung, fps, Wiederholung und Fe
 
 ## Story 6 – `youtube`-Preset und Robustheitstest
 Als Nutzer will ich ein Preset, das eine Plattform-Neukodierung übersteht.
-- [ ] Test mit ffmpeg-Neukodierung (CRF ~40) dekodiert byte-identisch (`slow`)
-- [ ] Bewusst schwaches Preset scheitert mit klarer Meldung
-- [ ] Manuelle Abnahme mit echtem Upload (Woche 8 / Demo)
+- [x] `youtube` übersteht eine Neukodierung mit x264 bis CRF 45, auch auf 720p/480p verkleinert, bitgenau (Messung am 2026-12-06 mit 12 KB Testdaten, einzelne Läufe, kein automatischer Test; automatisch belegt ist die Neukodierung auf 720p/480p bei CRF 28, siehe Story 8)
+- [x] Bewusst schwache Einstellungen (`bw-hd` und `color-hd` bei CRF 51 oder auf 360p/480p verkleinert) scheitern laut („file metadata frames are missing or unreadable“), nie mit falschen Daten (Messung am 2026-12-06, kein automatischer Test; der Grundsatz „lieber laut als falsch“ ist durch die Tests der Specs 01, 02 und 05 belegt)
+- [x] Test mit einer echten Plattform: extern von Marco durchgeführt und validiert (kein automatischer Test, nicht im Repository belegt)
 
 ## Story 7 – `verify`, `info`, Fortschritt, Fehlermeldungen
 Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
@@ -59,18 +58,19 @@ Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
 ## Story 8 – Rückskalierung
 - [x] Decoder skaliert übliche Plattformgrößen (1080p → 720p/480p) zurück (Test mit swscale/PyAV und echter Neukodierung auf 720p/480p bei CRF 28, `slow`)
 - Spec: [`08-rueckskalierung.md`](specs/08-rueckskalierung.md) (Entwurf, umgesetzt, Freigabe ausstehend). Grenze: Original muss eine Standardgröße sein; Suche nur in den ersten 3 Bildern.
-- [ ] Später: Zuschnitt erkennen, gedroppte Frames reparieren
 
-## Story 9 – Binary, Container und README
+## Story 9 – Container und README
 - [x] Container: `Dockerfile` + `compose.yaml`, lokal geprüft (Weboberfläche, CLI mit eingebundenem Ordner, Compose, Health-Check); Spec [`10-container.md`](specs/10-container.md)
 - [x] Manueller CI-Job `build-image` (Kaniko) lädt das Image mit kurzem Commit-Hash in die GitLab Container Registry; Job-Skript lokal gegen Test-Registry mit Passwort geprüft, erster Lauf in GitLab steht aus
 - [x] README: Schnellstart lokal (uv) und mit Docker, in frischer Kopie Schritt für Schritt getestet
-- [ ] `just build` erzeugt ein einzelnes Programm (PyInstaller); `just test-binary` testet es
 
 ## Story 10 – Trägerfilm (`--carrier`)
 - [x] Ergebnis sieht wie der Film aus, Datei trotzdem vollständig rückholbar, Decoder braucht den Film nicht (1 und 3 Bit über echtes mp4; nur synthetische Filme)
 - [x] Ausgabe nie der Film oder die Eingabe (auch mit `--force`, auch als `.part`)
 - Spec: [`07-traegerfilm.md`](specs/07-traegerfilm.md) (Entwurf, umgesetzt, Freigabe ausstehend). Auf Wunsch vor der MVP-Linie umgesetzt; Reihenfolge-Abweichung offen vermerkt.
+
+## Story 11 – Beschleunigung durch parallele Prozesse (nur ein Versuch)
+- [x] Versuch 2026-12-06, nur gemessen und nicht übernommen (Eintrag `project-course/entries/023-paralleles-rendern.md`): 1 MB, `bw-hd`, 10 Kerne. Encode ohne Selbstprüfung 9,8 s → 6,5 s (1,5×), Decode 7,6 s → 3,2 s (2,4× mit 4 Prozessen), Standard-`encode` mit Selbstprüfung 17,5 s → 10,1 s (1,7×); die parallel erzeugten Videos sind byte-identisch zum seriellen. Eine Umsetzung im Produkt gibt es nicht.
 
 ## Story 12 – Weboberfläche (`just serve`)
 Als Nutzer:in will ich im Browser Dateien hochladen, mit allen Einstellungen umwandeln, zurückholen und herunterladen, ohne dass etwas liegen bleibt. (Auf Wunsch zusätzlich gebaut, außerhalb der MVP-Reihenfolge.)
@@ -81,7 +81,7 @@ Als Nutzer:in will ich im Browser Dateien hochladen, mit allen Einstellungen umw
 - Spec: [`09-weboberflaeche.md`](specs/09-weboberflaeche.md) (Entwurf, umgesetzt, Freigabe ausstehend)
 
 ## Story 13 – Härtung nach der Sicherheitsanalyse
-Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele Uploads) das Programm weder abstürzen lassen noch den Datenträger füllen. Befunde, Messungen und Beleg: [`docs/sicherheit.md`](sicherheit.md). Reihenfolge und Umfang: Teamentscheidung offen (Vorschlag dort).
+Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele Uploads) das Programm weder abstürzen lassen noch den Datenträger füllen. Befunde, Messungen und Beleg: [`docs/sicherheit.md`](sicherheit.md). Alle sieben Befunde sind umgesetzt. Bewusst nicht aufgenommen: Zugriff durch fremde Webseiten und `--host`-Warnung (die Weboberfläche läuft nur lokal).
 - [x] S1 (hoch): Decoder zählt fehlende Bilder statt sie aufzulisten (Zusatzregel „Index über der Bildzahl“ bewusst nicht umgesetzt)
 - [x] S2 (mittel): Gesamtgrenze auch für Ergebnisse, freien Datenträger prüfen (`--max-disk-mb`)
 - [x] S3 (mittel): Upload-Grenze unter Sperre reservieren (parallele Uploads)
@@ -90,8 +90,3 @@ Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele
 - [x] S6 (niedrig): CLI fängt `OSError`, kein Traceback
 - [x] S7 (niedrig): Aufträge abbrechbar (Zeitlimit bewusst nicht)
 - Spec: [`11-haertung.md`](specs/11-haertung.md) (Entwurf, Abschnitt je Befund, Freigabe ausstehend)
-
-## Story 11 – Optionale Beschleunigung
-- [ ] Frames parallel rendern, abgebrochene Encodes fortsetzen
-  - Versuch 2026-12-06 (nur gemessen, nichts übernommen; Eintrag `project-course/entries/023-paralleles-rendern.md`): 1 MB, `bw-hd`, 10 Kerne. Encode ohne Selbstprüfung 9,8 s → 6,5 s (1,5×, ab 2 Prozessen keine Steigerung), Decode 7,6 s → 3,2 s (2,4× mit 4 Prozessen), Standard-`encode` mit Selbstprüfung 17,5 s → 10,1 s (1,7×). Die parallel erzeugten Videos sind **byte-identisch** zum seriellen.
-  - Vor einer Umsetzung nötig: Spec (Prozesszahl/Option, Abbruch nach S7 und Plattengrenze nach S2 müssen den Pool beenden, Speicher ≈ 2 × Prozesse × 6 MB). Ungetestet: kompiliertes Reed-Solomon, Hochskalieren der Zellen durch PyAV, Shared Memory.

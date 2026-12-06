@@ -1,6 +1,6 @@
 # Architektur – vidstore
 
-**Stand:** 2026-11-13 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader, Trägerfilm-Quelle), `codec/carrier.py` (Zellpaare), `codec/rescale.py` (Auflösungssuche), `service/` (gemeinsame Anwendungsfälle: `pipeline.py`, `transcoder.py`) und `web/` (lokale Weboberfläche, `vidstore serve`). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
+**Stand:** 2026-12-06 · **Status:** Entwurf, mit Agent (Claude) erstellt; vom Team zu bestätigen. Implementiert: `domain/` (`chunking.py`, `header.py`, `fec.py`, `profiles.py`, `capacity.py`, `errors.py`) und `cli/` (`app.py`, `pipeline.py`). `codec/grid.py` (Raster), `codec/stream.py` + `domain/records.py` (Strom), `video/` (PyAV-Writer/-Reader, Trägerfilm-Quelle), `codec/carrier.py` (Zellpaare), `codec/rescale.py` (Auflösungssuche), `service/` (gemeinsame Anwendungsfälle: `pipeline.py`, `transcoder.py`) und `web/` (lokale Weboberfläche, `vidstore serve`). Hintergrund und Abläufe: `docs/projekt-briefing.md`.
 
 vidstore ist ein Kommandozeilenwerkzeug mit optionaler lokaler Weboberfläche: Eine Datei wird als mp4-Video aus Pixelrastern gespeichert und bitgenau wieder hergestellt, auch nach verlustbehafteter Neu-Kodierung. Es gibt keinen Zustand zwischen Läufen: Eingabe ist ein Dateipfad, Ausgabe ein Dateipfad; die Weboberfläche arbeitet in einem temporären Ordner, der beim Beenden gelöscht wird.
 
@@ -72,13 +72,13 @@ tests/     domain/ codec/ video/ service/ cli/ web/ scripts/
 | Task-Runner | **just** (`justfile`) | ein einheitlicher Einstieg, `just check` = der eine Prüfbefehl, gruppierte Beispiele | Makefile |
 | CLI | **Typer** | Typ-Hinweise -> Befehle, Hilfe, Validierung, Fortschrittsbalken | argparse, Click |
 | Pixelarbeit | **numpy** | vektorisiertes Bit-Packen, Raster rendern, Zellmitten abtasten, Skalieren | reine Python-Schleifen (zu langsam) |
-| Video ein/aus | **PyAV** (`av`) mit gebündelten **ffmpeg**-Bibliotheken | kein externes ffmpeg nötig, Frames im Speicher streamen, Binary bleibt eigenständig | `ffmpeg` als Subprozess mit Pipes |
+| Video ein/aus | **PyAV** (`av`) mit gebündelten **ffmpeg**-Bibliotheken | kein externes ffmpeg nötig, Frames im Speicher streamen, das Container-Image bleibt eigenständig | `ffmpeg` als Subprozess mit Pipes |
 | Videocodec | **H.264** (`libx264`), CRF 18, `yuv420p`, konstante fps | von Plattformen akzeptiert, breit unterstützt | VP9/AV1 (langsamer, weniger Werkzeuge) |
 | Fehlerkorrektur | **Reed-Solomon (GF(2⁸))** mit **reedsolo** (Public Domain), Blöcke ≤ 255 Byte, verschränkt | korrigiert Byte-Bursts, wie sie Videokompression erzeugt; ausgereifte Bibliothek; passt zur Byte-Schnittstelle | Hamming, BCH, LDPC, reine Wiederholung, Fountain-Codes, Eigenbau (siehe Entscheidungsprotokoll) |
 | Header-Serialisierung | **msgspec** (msgpack, typisierte Structs) + stdlib `struct`/`zlib.crc32` | kompakt, schnell, validiert; fester Frame-Header ohne Abhängigkeit | JSON, pickle |
 | Hash | stdlib `hashlib` (sha256) | reicht | – |
 | Tests | **pytest**, **Hypothesis** (Property-Tests für Round-Trips), **pytest-cov** | Tests als Spezifikation, Randfälle automatisch finden | unittest |
-| Kompressionssimulation im Test | **ffmpeg-CLI** (nur Test, wird übersprungen wenn nicht vorhanden) | unabhängig von PyAV, damit fairer Test der Robustheit | PyAV (nicht unabhängig) |
+| Kompressionssimulation im Test | **PyAV/libx264** (Neukodierung mit stärkerer Kompression, Verkleinerung durch den Skalierer von ffmpeg) | keine zusätzliche Installation; Skalierer unabhängig von unserer Rückskalierung | ffmpeg-CLI als Subprozess |
 | Lint/Format | **ruff** | schnell, ein Werkzeug | flake8 + black |
 | Typen | **mypy** (strict) | fängt Agentenfehler früh | pyright |
 | Architekturregeln | **import-linter** | Schichtregeln als automatischer Check | Konvention allein (weich) |
@@ -86,9 +86,8 @@ tests/     domain/ codec/ video/ service/ cli/ web/ scripts/
 | Schrift | **Courier Prime** (SIL OFL 1.1, TTF im Paket, mit Lizenzdatei) | Schreibmaschinen-Look, darf gebündelt werden | Special Elite (Apache-2.0) |
 | Container | **Docker** (`Dockerfile`, zwei Stufen auf `python:3.13-slim`, Nutzer ohne Root, Health-Check), **Docker Compose** (`compose.yaml`, Port nur auf `127.0.0.1`) | ein Befehl zum Bauen/Starten ohne lokale Python-Umgebung | Binary (Story 9) |
 | Image-Build in CI | **Kaniko** `v1.23.2` (archiviert), manueller Job, Ziel GitLab Container Registry, Tag kurzer Commit-Hash | baut ohne privilegierten Runner (lokal geprüft) | Buildah (scheitert ohne Privilegien), Docker-in-Docker (braucht privilegierten Runner) |
-| Binary (spät) | **PyInstaller** | verbreitet für CLI-Binaries mit nativen Wheels | shiv, Nuitka |
 | CI | **GitLab CI** (`.gitlab-ci.yml`): Docker-Runner (Tag `build`), Image `python:3.13-slim`, `uv` und `just` (PyPI `rust-just`) per pip, Stufen `lint` und `test` mit denselben `just`-Rezepten wie lokal, JUnit-Bericht, `UV_FROZEN=1`, Cache über `uv.lock` | Kursvorgabe/Empfehlung; keine Werkzeuge auf dem Runner-Host nötig | Shell-Runner (Tag `shell`: hängt von der Installation auf dem Host ab) |
-| Sicherheit (Woche 8) | **pip-audit**, **pip-licenses**, **gitleaks** | Abhängigkeitsprüfung, Lizenzliste, Secret-Scan | – |
+| Sicherheit | **pip-audit**, **bandit** (je einmal ausgeführt am 2026-12-05, ohne Funde) | Abhängigkeitsprüfung, statische Prüfung | – |
 
 Regeln: eine passende Bibliothek je Aufgabe, nichts ohne Grund hinzufügen. Jede neue Abhängigkeit wird vor der Aufnahme geprüft (existiert, nötig, aktuell, Lizenz). Versionen werden beim Anlegen des Projekts gegen die aktuelle Dokumentation geprüft, nicht aus dem Gedächtnis des Agenten übernommen.
 
@@ -101,7 +100,6 @@ Regeln: eine passende Bibliothek je Aufgabe, nichts ohne Grund hinzufügen. Jede
 | Bedienen | `just video`, `just decode`, `just transform`, … (rufen `uv run vidstore` auf) |
 | Vorführung | `just showcase-all` (Beispieldaten aus `scripts/make_sample.py`, Ergebnisse in `sample/out/`) |
 | Tests mit JUnit-Bericht (CI) | `just test-ci` |
-| Binary bauen / testen | noch nicht vorhanden (Story 9) |
 
 Langsame Tests (echtes Video, Kompression) tragen die pytest-Marke `slow`.
 
@@ -179,10 +177,9 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - **Testbarkeit:** `domain` rein, damit ohne ffmpeg testbar; Round-Trips im Speicher (Hypothesis), echte mp4-Round-Trips und simulierte Plattformkompression als `slow`.
 
 ## Offene Punkte
-- **Persistente Daten** (Kurskriterium 1): die Architektur hat bislang keine Datenhaltung. Entscheidung offen (Dozent abstimmen / Persistenzteil ergänzen, siehe `docs/projekt-briefing.md` §9). Falls ein Persistenzteil kommt, entsteht eine eigene Schicht `repository/` (SQLite, parametrisierte Abfragen) mit ADR.
-- **Fehlerkorrektur-Parameter:** Standardwerte `nsym` 32 / `youtube` 64 sind Vorschlag, endgültig bei der Preset-Story; Messung mit echter Plattformkompression steht aus (Story 6). Löschdecodierung (Erasures) und Korrektur über mehrere Frames (gedroppte Frames) sind bewusst später.
-- **Lizenz:** PyAV bündelt ffmpeg/x264 (GPL-Anteile möglich); vor Weitergabe eines Binaries klären.
-- Konkrete Versionen der Pakete beim Anlegen von `pyproject.toml` prüfen.
+- **Persistente Daten** (Kurskriterium 1): die Architektur hat keine Datenhaltung (vidstore ist zustandslos, die Weboberfläche löscht beim Beenden alles). Entscheidung offen (Dozent abstimmen / Persistenzteil ergänzen, siehe `docs/projekt-briefing.md` §9). Falls ein Persistenzteil kommt, entsteht eine eigene Schicht `repository/` (SQLite, parametrisierte Abfragen) mit ADR.
+- **Fehlerkorrektur-Parameter:** `nsym` 32 und `youtube` 64 haben sich in den Messungen bewährt (Backlog Story 6). Löschdecodierung (Erasures) und Korrektur über mehrere Frames (gedroppte Frames) sind nicht umgesetzt.
+- **Lizenz:** PyAV bündelt FFmpeg mit libx264 (GPL); für die Weitergabe des Container-Images nicht rechtlich geprüft.
 
 ## Entscheidungsprotokoll
 Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören ausdrücklich hinein.
