@@ -1,103 +1,103 @@
-# Sicherheits- und Stabilitätsanalyse – vidstore
+# Security and stability analysis – vidstore
 
-**Stand:** 2026-12-05 · **Autor:** Marco Brandt (Auftrag und Auswertung), durchgeführt mit dem Agenten (Claude Sonnet 5.5) · **Status:** Befunde gemessen; Behebung läuft Befund für Befund (siehe Spalte „Status“ und `docs/specs/11-haertung.md`). Die Analyse selbst hat am Produkt nichts geändert.
+**As of:** 2026-12-05 · **Author:** Marco Brandt (assignment and evaluation), carried out with the agent (Claude Sonnet 5.5) · **Status:** findings measured; fixing proceeds finding by finding (see the "Status" column and `docs/specs/11-haertung.md`). The analysis itself changed nothing in the product.
 
-## Auftrag und Vorgehen
-Auftrag: das ganze Projekt auf Stellen prüfen, an denen Sicherheitsprobleme entstehen oder die App abstürzen kann.
-- Quelltext aller Schichten gelesen (`domain`, `codec`, `video`, `service`, `cli`, `web` mit Seite, `Dockerfile`, `compose.yaml`, CI).
-- Verdachtsstellen **mit kleinen Skripten nachgestellt**, nicht nur vermutet. Die Skripte liegen nicht im Repository; jeder Befund soll bei der Behebung als Regressionstest festgehalten werden.
-- Werkzeuge: `pip-audit` (Abhängigkeiten), `bandit` (statische Prüfung), Suche im Git-Verlauf nach Zugangsdaten.
+## Assignment and approach
+Assignment: examine the whole project for places where security problems can arise or the app can crash.
+- Read the source of all layers (`domain`, `codec`, `video`, `service`, `cli`, `web` with page, `Dockerfile`, `compose.yaml`, CI).
+- Suspicious places were **reproduced with small scripts**, not just suspected. The scripts are not in the repository; each finding is to be recorded as a regression test when it is fixed.
+- Tools: `pip-audit` (dependencies), `bandit` (static check), search of the git history for credentials.
 
-**Angenommene Angreifer und Pannen**
-1. Eine **manipulierte Videodatei**, die jemand `decode`/`verify` oder in die Weboberfläche gibt.
-2. **Umgebungsfehler**: fehlende Dateirechte, voller Datenträger, sehr viele Aufträge.
+**Assumed attackers and mishaps**
+1. A **manipulated video file** that someone gives to `decode`/`verify` or to the web UI.
+2. **Environment failures**: missing file permissions, full disk, very many jobs.
 
-Nicht im Scope: Mehrbenutzerbetrieb, Freigabe ins Netzwerk, Windows. Auf Entscheidung von Marco (2026-12-05) ebenfalls nicht betrachtet: Zugriff durch fremde Webseiten im Browser (Host/Origin/CORS, Sicherheits-Header) sowie Anmeldung und Warnung bei `--host`, weil die Weboberfläche nur über `localhost` läuft.
+Out of scope: multi-user operation, exposure to the network, Windows. By Marco's decision (2026-12-05) also not considered: access by foreign web pages in the browser (host/origin/CORS, security headers) as well as login and a warning for `--host`, because the web UI only runs on `localhost`.
 
-## Befunde
-Schweregrad: **hoch** = fremde Eingabe kann Absturz, Einfrieren oder Datenzugriff erzwingen · **mittel** = Missbrauch oder Ausfall mit etwas Aufwand · **niedrig** = Komfort/Härtung.
+## Findings
+Severity: **high** = foreign input can force a crash, freeze or data access · **medium** = misuse or failure with some effort · **low** = convenience/hardening.
 
-| ID | Grad | Befund | Status |
+| ID | Severity | Finding | Status |
 |---|---|---|---|
-| S1 | hoch | Decoder baut eine Liste aller fehlenden Bilder aus ungeprüften Angaben im Video | **behoben** (Spec 11) |
-| S2 | mittel | Ergebnisse von Aufträgen zählen nicht zur Grenze (Datenträger kann volllaufen) | **behoben** (Spec 11) |
-| S3 | mittel | Gesamtgrenze für Uploads lässt sich mit parallelen Uploads umgehen | **behoben** (Spec 11) |
-| S4 | mittel | Warteschlange und Auftragsliste wachsen unbegrenzt | **behoben** (Spec 11) |
-| S5 | mittel | Steuerzeichen im gespeicherten Dateinamen erreichen das Terminal | **behoben** (Spec 11) |
-| S6 | niedrig | CLI zeigt bei Betriebssystemfehlern einen langen Traceback | **behoben** (Spec 11) |
-| S7 | niedrig | Aufträge sind nicht abbrechbar, kein Zeitlimit | **behoben** (Spec 11; ohne Zeitlimit) |
+| S1 | high | The decoder builds a list of all missing frames from unchecked values in the video | **fixed** (spec 11) |
+| S2 | medium | Results of jobs do not count towards the limit (the disk can fill up) | **fixed** (spec 11) |
+| S3 | medium | The overall upload limit can be bypassed with parallel uploads | **fixed** (spec 11) |
+| S4 | medium | Queue and job list grow without limit | **fixed** (spec 11) |
+| S5 | medium | Control characters in the stored file name reach the terminal | **fixed** (spec 11) |
+| S6 | low | The CLI shows a long traceback on operating system errors | **fixed** (spec 11) |
+| S7 | low | Jobs cannot be cancelled, no time limit | **fixed** (spec 11; without time limit) |
 
-### S1 – Decoder: Speicher und Zeit aus ungeprüften Angaben (hoch)
-- **Ursache:** Die Dateigröße steht im META-Satz des Videos und wird nur auf `>= 0` geprüft (`domain/records.py`, `_check_info`). Daraus folgt die Zahl der erwarteten Datenbilder. `_Decoder._finish` und `_Decoder._accept` (`codec/stream.py`) erzeugen mit `self.missing.extend(range(…))` eine Liste **aller** fehlenden Indizes, um sie in der Meldung zu nennen (angezeigt werden nur 10).
-- **Messung** (Profil 480×320, Zelle 8, 1 Bit; das Video endet direkt nach den Metadaten):
+### S1 – Decoder: memory and time from unchecked values (high)
+- **Cause:** The file size is in the META record of the video and is only checked for `>= 0` (`domain/records.py`, `_check_info`). The number of expected data frames follows from it. `_Decoder._finish` and `_Decoder._accept` (`codec/stream.py`) use `self.missing.extend(range(…))` to build a list of **all** missing indices in order to name them in the message (only 10 are shown).
+- **Measurement** (profile 480×320, cell 8, 1 bit; the video ends right after the metadata):
 
-| Im Video behauptete Datenbilder | Spitzenspeicher | Zeit |
+| Data frames claimed in the video | Peak memory | Time |
 |---|---|---|
-| 100.000 | 4,0 MB | 0,05 s |
-| 500.000 | 20,0 MB | 0,21 s |
-| 2.000.000 | 80,0 MB | 0,83 s |
+| 100,000 | 4.0 MB | 0.05 s |
+| 500,000 | 20.0 MB | 0.21 s |
+| 2,000,000 | 80.0 MB | 0.83 s |
 
-  Das sind etwa **40 Byte je behauptetem Bild**. Bei einer behaupteten Größe von 10¹⁵ Byte lief die Messung über 5 Minuten ohne Ende und wurde abgebrochen (die Liste hätte weit mehr Einträge, als der Speicher fasst).
-- **Zweiter Weg, nicht einzeln gemessen:** Ein einziges DATA-Bild mit sehr hohem Index (bis 2³² − 1, gültige CRC und Reed-Solomon sind für den Angreifer leicht herzustellen) führt in `_accept` zur gleichen Liste. Das folgt aus dem Code; hochgerechnet wären es bei 4,3 Milliarden Einträgen etwa 170 GB.
-- **Wirkung:** `decode`, `verify` und Web-Aufträge können eine ganze Maschine in den Auslagerungsspeicher treiben oder abstürzen lassen. Es reicht ein Video von wenigen hundert KB.
-- **Behebung (Vorschlag):** fehlende Bilder nur zählen (Anzahl plus die ersten 10 Indizes); einen DATA-Index über der Zahl der bisher gelesenen Bilder als `StreamError` ablehnen (ein echter Strom kann nicht weiter vorn sein als er lang ist).
+  That is about **40 bytes per claimed frame**. With a claimed size of 10¹⁵ bytes the measurement ran for over 5 minutes without finishing and was aborted (the list would have far more entries than memory can hold).
+- **Second route, not measured separately:** A single DATA frame with a very high index (up to 2³² − 1; a valid CRC and Reed-Solomon are easy for an attacker to produce) leads to the same list in `_accept`. This follows from the code; extrapolated, 4.3 billion entries would be about 170 GB.
+- **Effect:** `decode`, `verify` and web jobs can drive a whole machine into swap or crash it. A video of a few hundred KB is enough.
+- **Fix (proposal):** only count missing frames (count plus the first 10 indices); reject a DATA index above the number of frames read so far as a `StreamError` (a real stream cannot be further ahead than it is long).
 
-### S2 – Ergebnisse sind unbegrenzt (mittel)
-- **Messung** (200 KB Zufallsdaten, ohne Selbstprüfung): `bw-hd` 702.696 B (**3×**), `youtube` 1.172.102 B (**5×**), `color-hd` 2.139.441 B (**10×**). Mit Trägerfilm (Vorführung mit synthetischem Film): 256.200 B Text → 5.865.482 B (**≈ 23×**).
-- **Ursache:** Die Grenzen (1 GB je Datei, 2 GB gesamt) gelten nur für Uploads (`Workspace._uploaded_bytes` zählt `origin == "upload"`). Ergebnisse und beliebig viele Aufträge sind frei. Ein manipuliertes Video kann beim Decodieren ebenfalls mehr Daten liefern, als es groß ist.
-- **Wirkung:** Ein Upload von 1 GB kann je Auftrag etwa 10 GB erzeugen; im Container füllt das den Speicher des Containers.
-- **Behebung (Vorschlag):** Gesamtgrenze für alle Dateien im Arbeitsordner, Prüfung des freien Datenträgers (`shutil.disk_usage`) vor dem Start, Auftrag mit klarer Meldung beenden, sobald die Ausgabe die Grenze überschreitet.
+### S2 – Results are unlimited (medium)
+- **Measurement** (200 KB of random data, without self-check): `bw-hd` 702,696 B (**3×**), `youtube` 1,172,102 B (**5×**), `color-hd` 2,139,441 B (**10×**). With carrier film (showcase with a synthetic film): 256,200 B of text → 5,865,482 B (**≈ 23×**).
+- **Cause:** The limits (1 GB per file, 2 GB in total) only apply to uploads (`Workspace._uploaded_bytes` counts `origin == "upload"`). Results and any number of jobs are free. A manipulated video can also yield more data when decoded than its own size.
+- **Effect:** An upload of 1 GB can produce about 10 GB per job; in the container this fills the container's storage.
+- **Fix (proposal):** an overall limit for all files in the working folder, a check of free disk space (`shutil.disk_usage`) before starting, end the job with a clear message as soon as the output exceeds the limit.
 
-### S3 – Upload-Grenze durch parallele Uploads umgehbar (mittel)
-- **Messung:** 5 parallele Uploads à 900 B bei einer Gesamtgrenze von 1500 B → **alle 5 angenommen, 4500 B gespeichert**.
-- **Ursache:** `Workspace.add_upload` berechnet den freien Platz einmal vor dem Kopieren und reserviert nichts.
-- **Behebung (Vorschlag):** Platz unter dem Sperrobjekt reservieren (laufende Uploads mitzählen), nach Abbruch freigeben.
+### S3 – Upload limit can be bypassed with parallel uploads (medium)
+- **Measurement:** 5 parallel uploads of 900 B each with an overall limit of 1500 B → **all 5 accepted, 4500 B stored**.
+- **Cause:** `Workspace.add_upload` computes the free space once before copying and reserves nothing.
+- **Fix (proposal):** reserve space under the lock object (count running uploads), release it after an abort.
 
-### S4 – Warteschlange und Auftragsliste unbegrenzt (mittel)
-- **Messung:** 20.000 wartende Aufträge wurden in 0,3 s angenommen; `GET /api/jobs` lieferte danach **6,2 MB**, die die Seite jede Sekunde abfragt. Aufträge bleiben bis zum Serverende im Speicher.
-- **Behebung (Vorschlag):** höchstens etwa 20 wartende Aufträge (sonst Meldung), fertige Aufträge nach Anzahl oder Zeit entfernen.
+### S4 – Queue and job list unlimited (medium)
+- **Measurement:** 20,000 waiting jobs were accepted in 0.3 s; `GET /api/jobs` then returned **6.2 MB**, which the page polls every second. Jobs stay in memory until the server ends.
+- **Fix (proposal):** at most about 20 waiting jobs (otherwise a message), remove finished jobs by count or time.
 
-### S5 – Steuerzeichen im gespeicherten Dateinamen (mittel)
-- **Messung:** Ein Video mit dem Namen `a<ESC>]0;PWNED-TITLE<BEL><ESC>[31mred<ESC>[0m.txt` wurde von `vidstore decode video.mp4` (ohne OUTPUT) decodiert. Die Ausgabe `Restored: …` enthält die rohen Steuerzeichen (Terminaltitel und Farbe werden gesetzt), und die Datei wurde mit diesem Namen angelegt.
-- **Ursache:** `_check_info` verbietet nur `/`, `\` und NUL.
-- **Behebung (Vorschlag):** Steuerzeichen (U+0000–U+001F, U+007F–U+009F) in Namen beim Encode und Decode ablehnen; Namen in Meldungen als `repr` ausgeben.
+### S5 – Control characters in the stored file name (medium)
+- **Measurement:** A video with the name `a<ESC>]0;PWNED-TITLE<BEL><ESC>[31mred<ESC>[0m.txt` was decoded by `vidstore decode video.mp4` (without OUTPUT). The output `Restored: …` contains the raw control characters (terminal title and colour are set), and the file was created with this name.
+- **Cause:** `_check_info` only forbids `/`, `\` and NUL.
+- **Fix (proposal):** reject control characters (U+0000–U+001F, U+007F–U+009F) in names at encode and decode; print names in messages as `repr`.
 
-### S6 – CLI: Traceback bei Betriebssystemfehlern (niedrig)
-- **Messung:** `vidstore decode v.mp4 ro/out.bin` in einem schreibgeschützten Ordner: Exit 1, **63 Zeilen** Ausgabe mit Traceback (Pfade, Quellzeilen), keine Variablenwerte in der Ausgabe gefunden. Eine unlesbare Eingabedatei lehnt Typer sauber ab (Exit 2).
-- **Ursache:** `_handled` (`cli/app.py`) fängt nur `VidstoreError`; `PermissionError`, voller Datenträger und zu lange Namen laufen durch.
-- **Einstufung:** im Chat zuerst „mittel“ genannt, hier auf „niedrig“ herabgestuft, weil nur Pfade und Quelltext sichtbar sind.
-- **Behebung (Vorschlag):** `OSError` zusätzlich abfangen (`Error: …`, Exit 1), `pretty_exceptions_enable=False`.
+### S6 – CLI: traceback on operating system errors (low)
+- **Measurement:** `vidstore decode v.mp4 ro/out.bin` in a read-only folder: exit 1, **63 lines** of output with a traceback (paths, source lines), no variable values found in the output. An unreadable input file is rejected cleanly by Typer (exit 2).
+- **Cause:** `_handled` (`cli/app.py`) only catches `VidstoreError`; `PermissionError`, a full disk and names that are too long pass through.
+- **Rating:** first called "medium" in the chat, downgraded to "low" here because only paths and source code are visible.
+- **Fix (proposal):** also catch `OSError` (`Error: …`, exit 1), `pretty_exceptions_enable=False`.
 
-### S7 – Aufträge nicht abbrechbar (niedrig)
-- Ein laufender Auftrag kann nicht beendet werden, es gibt kein Zeitlimit; ein langer oder manipulierter Auftrag blockiert die Warteschlange bis zum Serverende. Die Rechenzeit wächst mit der Bildzahl (1 MB mit `bw-hd` ≈ 17 s). Die Zeit für manipulierte Videos mit sehr vielen Bildern wurde nicht gemessen.
-- **Behebung (Vorschlag):** Abbruchzeichen im Fortschritts-Rückruf prüfen, Knopf „Cancel“ auf der Seite, optional Zeitlimit.
+### S7 – Jobs cannot be cancelled (low)
+- A running job cannot be ended, there is no time limit; a long or manipulated job blocks the queue until the server ends. Compute time grows with the frame count (1 MB with `bw-hd` ≈ 17 s). The time for manipulated videos with very many frames was not measured.
+- **Fix (proposal):** check a cancel flag in the progress callback, a "Cancel" button on the page, optionally a time limit.
 
-## Geprüft und in Ordnung
-- **Pfadzugriff:** `/static/../server.py`, `/static/%2e%2e/server.py`, `/static/..%2fserver.py`, `/static/fonts/../../server.py` → alle **404**. Dateien liegen unter zufälliger ID, Namen sind nur Daten (Spec 09); ungültige IDs → 404.
-- **Upload ohne `Content-Length`:** 5 MB in Stücken bei Grenze 1000 B → **413**, nichts bleibt liegen. Sehr lange Dateinamen: bis 1000 Zeichen angenommen, ab etwa 20.000 sauber als „Invalid multipart data“ (400) abgelehnt.
-- **Seite:** keine Stellen mit `innerHTML`, `eval`, `document.write`; Nutzerdaten werden nur als Text eingesetzt.
-- **Fehlerantworten:** immer `{"error": …}`, 500 ohne Details; API-Dokumentation (`/docs`) ist abgeschaltet.
-- **Container:** läuft ohne Root, enthält keine Quellen und kein `uv`; Compose bindet nur `127.0.0.1`, entfernt alle Capabilities.
-- **Abhängigkeiten:** `pip-audit` gegen die exportierte `uv.lock` (ohne Entwicklungspakete): **keine bekannten Schwachstellen**. `bandit` (mittel und höher): keine Funde.
-- **Zugangsdaten:** keine Funde im Git-Verlauf (Suche nach `FFX` und `glpat` über alle Zweige, Volltextsuche über die 50 neuesten Stände); `authors.local.md` und `.env` sind nicht versioniert.
-- **Fehlerbehandlung beim Schreiben:** `.part`-Dateien werden bei jedem Fehler entfernt, ein altes Ziel bleibt erhalten (Spec 06, Tests vorhanden).
+## Checked and fine
+- **Path access:** `/static/../server.py`, `/static/%2e%2e/server.py`, `/static/..%2fserver.py`, `/static/fonts/../../server.py` → all **404**. Files live under a random ID, names are only data (spec 09); invalid IDs → 404.
+- **Upload without `Content-Length`:** 5 MB in chunks with a limit of 1000 B → **413**, nothing is left behind. Very long file names: accepted up to 1000 characters, from about 20,000 cleanly rejected as "Invalid multipart data" (400).
+- **Page:** no uses of `innerHTML`, `eval`, `document.write`; user data is only inserted as text.
+- **Error responses:** always `{"error": …}`, 500 without details; the API documentation (`/docs`) is switched off.
+- **Container:** runs without root, contains no sources and no `uv`; Compose binds only `127.0.0.1` and drops all capabilities.
+- **Dependencies:** `pip-audit` against the exported `uv.lock` (without development packages): **no known vulnerabilities**. `bandit` (medium and higher): no findings.
+- **Credentials:** no findings in the git history (search for `FFX` and `glpat` across all branches, full-text search over the 50 newest states); `authors.local.md` and `.env` are not versioned.
+- **Error handling when writing:** `.part` files are removed on every error, an old target is kept (spec 06, tests exist).
 
-## Nicht geprüft
-- Speicherbedarf bei manipulierten Videos mit **sehr großen Bildern**, und PyAV/ffmpeg selbst als Angriffsfläche (C-Bibliothek verarbeitet fremde Videos; Schutz nur über Aktualisierung in `uv.lock`).
-- Dekodierzeit bei sehr vielen manipulierten Bildern (Reed-Solomon in reinem Python, etwa 0,1 s je Bild).
-- `pip-licenses` und `gitleaks` (laut Architektur für Woche 8 geplant), die CI-Konfiguration und der Runner.
-- Bekannte Risiken aus früheren Schritten: Kaniko ist archiviert (keine Sicherheitsupdates); Starlette empfiehlt `httpx2` für den TestClient, Herkunft nicht geprüft (siehe `CLAUDE.md`).
+## Not checked
+- Memory use with manipulated videos with **very large images**, and PyAV/ffmpeg itself as an attack surface (a C library processes foreign videos; protection only through updates in `uv.lock`).
+- Decoding time with very many manipulated frames (Reed-Solomon in pure Python, about 0.1 s per frame).
+- `pip-licenses` and `gitleaks` (planned for week 8 according to the architecture), the CI configuration and the runner.
+- Known risks from earlier steps: Kaniko is archived (no security updates); Starlette recommends `httpx2` for the TestClient, origin not checked (see `CLAUDE.md`).
 
-## Empfohlene Reihenfolge (Vorschlag des Agenten, das Team entscheidet)
-1. **S1** (Absturz durch fremde Datei, kleine Änderung im Decoder).
-2. **S5, S6, S3** (kleine, unabhängige Änderungen: Steuerzeichen im Namen, CLI-Fehler, Upload-Grenze).
-3. **S2, S4, S7** (Grenzen für Ergebnisse und Warteschlange, Abbruch von Aufträgen; zusammen planen).
+## Recommended order (the agent's proposal, the team decides)
+1. **S1** (crash through a foreign file, small change in the decoder).
+2. **S5, S6, S3** (small, independent changes: control characters in the name, CLI errors, upload limit).
+3. **S2, S4, S7** (limits for results and queue, cancelling jobs; plan together).
 
-Jede Behebung folgt dem üblichen Ablauf: Spec, Tests (der Befund wird zum Regressionstest), Code, `just check`, Mutationsprobe.
-- **Umsetzung (Spec 11, S1):** `_Missing` in `codec/stream.py` zählt und merkt sich nur die ersten 10 Indizes; Meldungen unverändert. Die vorgeschlagene Zusatzregel (Index über der Bildzahl ablehnen) wurde **nicht** umgesetzt: Zählen genügt und die Regel könnte echte Videos mit langer Lücke mit anderer Meldung ablehnen. Nachmessung: behauptete Größe 10¹⁵ Byte ohne Daten → Fehler nach 4 ms, Spitzenspeicher 1,8 MB; ein Bild mit Index 4.294.967.295 → 5 ms, 1,8 MB. Regressionstests: `tests/codec/test_stream_limits.py`.
-- **Umsetzung (Spec 11, S5):** `is_unsafe_name_char` in `domain/records.py` lehnt Steuerzeichen (C0, DEL, C1), Zeilen-/Absatztrenner und die neun Richtungsumschalter in Namen ab (Encode: `InvalidParameterError`, Decode: `StreamError`, Meldung zeigt den Namen maskiert). In der Weboberfläche ersetzt `base_name` solche Zeichen im gespeicherten Namen durch `_`. Erlaubt bleiben Umlaute, Emoji, CJK, geschütztes Leerzeichen und Zero-Width-Joiner. Bei der Prüfung durch den zweiten Agenten kam ein weiterer Absturz zutage: Ungültiges UTF-8 im Namen löste in `unpack_meta` einen `UnicodeDecodeError` statt eines `StreamError` aus (Traceback in der CLI, „internal error“ im Web-Auftrag); ebenfalls behoben. Regressionstests: `tests/domain/test_name_safety.py`, `tests/codec/test_stream_names.py`, `tests/web/test_name_sanitising.py`; zusätzlich `tests/test_source_hygiene.py` gegen unsichtbare Zeichen im Quelltext.
-- **Umsetzung (Spec 11, S6):** `_handled` in `cli/app.py` fängt zusätzlich `OSError` und gibt `Error: <Grund>: <Pfad>` aus (Exit 1, Pfad mit maskierten Steuerzeichen); bei Fehlern mit zwei Pfaden (umbenennen/ersetzen) erscheinen beide (`Quelle -> Ziel`). `serve` prüft die Adresse vor dem Start selbst (`_check_address` in `web/server.py`), weil uvicorn einen belegten Port nur im Log meldet und sich mit Code 3 beendet: belegter Port → `Error: Address already in use`, ungültiger Host → eine `Error:`-Zeile, Exit 1, ohne Banner. Programmfehler (kein `OSError`) bleiben sichtbar. Regressionstests: `tests/cli/test_cli_os_errors.py`, `tests/cli/test_cli_serve_address.py` (mit einem Port, an dem wirklich etwas lauscht). **Nicht behandelt (niedrig, vom Prüf-Agenten genannt):** `BrokenPipeError` bei `… | head` (Meldung plus Python-Hinweis beim Schließen von stdout), `presets` und `--version` laufen ohne Umhüllung, und bei `decode` in einen Nicht-Ordner nennt die Meldung den versteckten Teildateinamen statt des Zielpfads.
-- **Umsetzung (Spec 11, S3):** `Workspace._reserve` zählt jedes Stück unter dem Sperrobjekt, bevor es geschrieben wird (gespeicherte Uploads + laufende Uploads + Stück gegen `max_total_bytes`); beim Abschluss wechseln die Bytes in einem Schritt von „läuft“ zu „gespeichert“, bei Abbruch oder Fehler werden sie freigegeben. 5 parallele Uploads à 900 B bei 1500 B: jetzt 1 angenommen (vorher 5). Meldungen und Grenzen unverändert. Regressionstests: `tests/web/test_workspace_parallel.py`. **Nicht behandelt (vom Prüf-Agenten genannt):** Starlette legt den Anfragetext vor unserem Code in einer temporären Datei außerhalb des Arbeitsordners ab; der Platz dort wird nur durch die `Content-Length`-Prüfung begrenzt (Uploads ohne `Content-Length` umgehen sie) – gehört zu S2.
-- **Umsetzung (Spec 11, S2):** neue Grenze für alle Dateien im Arbeitsordner (`--max-disk-mb`, Standard 8192) und mindestens 256 MB freier Datenträger. `Workspace.check_room()` summiert alle Dateien (auch Teildateien laufender Aufträge); es wird während Encode und Decode höchstens alle 0,25 s und noch einmal vor dem Anlegen des Ergebnisses aufgerufen, ein Überschreiten beendet den Auftrag mit „workspace is full“ und räumt auf. Uploads zählen gegen dieselbe Grenze. Uploads ohne `Content-Length` werden mit 411 abgelehnt und angekündigte Übergrößen noch vor dem Lesen des Inhalts mit 413 (reine ASGI-Middleware), womit auch der Zwischenspeicher des Frameworks pro Anfrage begrenzt ist. Regressionstests: `tests/web/test_workspace_disk.py`, `tests/web/test_disk_limit_api.py`, `tests/web/test_serve_disk.py`. **Nicht behandelt (niedrig, vom Prüf-Agenten genannt):** Der Zwischenspeicher des Frameworks (Systemordner) wächst bei n parallelen Uploads auf bis zu n × Upload-Grenze; die angekündigte Länge je Anfrage ist begrenzt, die Summe nicht. Die Middleware prüft den reinen Pfad und ignoriert ein Pfadpräfix hinter einem Proxy (nur lokale Nutzung).
-- **Umsetzung (Spec 11, S4):** `JobRunner(max_queued=20, max_finished=50)`: der 21. wartende Auftrag wird mit `QueueFullError` (HTTP 429, Meldung „too many waiting jobs (20); wait until some have finished“) abgelehnt; nach jedem Auftragsende werden die ältesten fertigen Aufträge über 50 hinaus entfernt (wartende und laufende nie). Ein entfernter Auftrag liefert 404, die Auftragsliste bleibt begrenzt. Regressionstests: `tests/web/test_jobs_limits.py`.
-- **Umsetzung (Spec 11, S7):** Aufträge lassen sich abbrechen: wartende sofort, laufende beim nächsten Fortschrittsaufruf (höchstens ein Bild später; der erste Hash-Durchlauf von `encode` meldet keinen Fortschritt). Die Ausnahme läuft durch Transcoder und Web-Schicht, Teildateien werden wie bei jedem Fehler entfernt; Status `cancelled`, Knopf „Cancel“ auf der Seite, `POST /api/jobs/{id}/cancel` (404 unbekannt, 409 beendet). Ein Zeitlimit wurde bewusst nicht eingeführt (Abbrechen von Hand reicht für lokale Nutzung). Regressionstests: `tests/web/test_jobs_cancel.py`.
+Every fix follows the usual flow: spec, tests (the finding becomes the regression test), code, `just check`, mutation probe.
+- **Implementation (spec 11, S1):** `_Missing` in `codec/stream.py` only counts and remembers the first 10 indices; messages unchanged. The proposed extra rule (reject an index above the frame count) was **not** implemented: counting is enough, and the rule could reject real videos with a long gap with a different message. Re-measurement: claimed size 10¹⁵ bytes without data → error after 4 ms, peak memory 1.8 MB; one frame with index 4,294,967,295 → 5 ms, 1.8 MB. Regression tests: `tests/codec/test_stream_limits.py`.
+- **Implementation (spec 11, S5):** `is_unsafe_name_char` in `domain/records.py` rejects control characters (C0, DEL, C1), line/paragraph separators and the nine direction switches in names (encode: `InvalidParameterError`, decode: `StreamError`, the message shows the name masked). In the web UI `base_name` replaces such characters in the stored name with `_`. Umlauts, emoji, CJK, the non-breaking space and the zero-width joiner stay allowed. The check by the second agent turned up another crash: invalid UTF-8 in the name caused a `UnicodeDecodeError` in `unpack_meta` instead of a `StreamError` (traceback in the CLI, "internal error" in the web job); also fixed. Regression tests: `tests/domain/test_name_safety.py`, `tests/codec/test_stream_names.py`, `tests/web/test_name_sanitising.py`; additionally `tests/test_source_hygiene.py` against invisible characters in the source.
+- **Implementation (spec 11, S6):** `_handled` in `cli/app.py` also catches `OSError` and prints `Error: <reason>: <path>` (exit 1, path with masked control characters); for errors with two paths (rename/replace) both appear (`source -> target`). `serve` checks the address itself before starting (`_check_address` in `web/server.py`), because uvicorn only reports an occupied port in the log and exits with code 3: occupied port → `Error: Address already in use`, invalid host → one `Error:` line, exit 1, without banner. Program errors (not `OSError`) stay visible. Regression tests: `tests/cli/test_cli_os_errors.py`, `tests/cli/test_cli_serve_address.py` (with a port where something is really listening). **Not handled (low, named by the review agent):** `BrokenPipeError` with `… | head` (message plus a Python note when closing stdout), `presets` and `--version` run without the wrapper, and with `decode` into a non-folder the message names the hidden partial file name instead of the target path.
+- **Implementation (spec 11, S3):** `Workspace._reserve` counts every chunk under the lock object before it is written (stored uploads + running uploads + chunk against `max_total_bytes`); on completion the bytes move from "running" to "stored" in one step, on abort or error they are released. 5 parallel uploads of 900 B at 1500 B: now 1 accepted (before 5). Messages and limits unchanged. Regression tests: `tests/web/test_workspace_parallel.py`. **Not handled (named by the review agent):** Starlette puts the request body in a temporary file outside the working folder before our code runs; the space there is only limited by the `Content-Length` check (uploads without `Content-Length` bypass it) – belongs to S2.
+- **Implementation (spec 11, S2):** new limit for all files in the working folder (`--max-disk-mb`, default 8192) and at least 256 MB of free disk. `Workspace.check_room()` sums all files (including partial files of running jobs); it is called during encode and decode at most every 0.25 s and once more before the result is created; exceeding the limit ends the job with "workspace is full" and cleans up. Uploads count against the same limit. Uploads without `Content-Length` are rejected with 411 and announced oversize with 413 before the content is read (pure ASGI middleware), which also limits the framework's buffer per request. Regression tests: `tests/web/test_workspace_disk.py`, `tests/web/test_disk_limit_api.py`, `tests/web/test_serve_disk.py`. **Not handled (low, named by the review agent):** The framework's buffer (system folder) grows to up to n × upload limit with n parallel uploads; the announced length per request is limited, the sum is not. The middleware checks the plain path and ignores a path prefix behind a proxy (local use only).
+- **Implementation (spec 11, S4):** `JobRunner(max_queued=20, max_finished=50)`: the 21st waiting job is rejected with `QueueFullError` (HTTP 429, message "too many waiting jobs (20); wait until some have finished"); after every job ends, the oldest finished jobs beyond 50 are removed (waiting and running ones never). A removed job returns 404, the job list stays limited. Regression tests: `tests/web/test_jobs_limits.py`.
+- **Implementation (spec 11, S7):** jobs can be cancelled: waiting ones immediately, running ones at the next progress call (at most one frame later; the first hash pass of `encode` reports no progress). The exception runs through the transcoder and web layer, partial files are removed as with any error; status `cancelled`, a "Cancel" button on the page, `POST /api/jobs/{id}/cancel` (404 unknown, 409 finished). A time limit was deliberately not introduced (cancelling by hand is enough for local use). Regression tests: `tests/web/test_jobs_cancel.py`.

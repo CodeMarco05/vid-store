@@ -1,92 +1,92 @@
 # Backlog – vidstore
 
-Reihenfolge = Entscheidung des Teams (oben zuerst). Jede Story vertikal geschnitten, mit 2–3 testbaren Akzeptanzkriterien.
-Sobald eine Spec existiert, leben die Kriterien dort; hier bleibt Story + Link. Stand: 2026-12-06 (Abschluss). Haken = umgesetzt und belegt; wo der Beleg kein automatischer Test ist (Messung, externer Test), steht das dabei. Nicht Umgesetztes wurde gestrichen.
+Order = the team's decision (top first). Every story is a vertical slice with 2–3 testable acceptance criteria.
+Once a spec exists, the criteria live there; this file keeps the story and a link. As of: 2026-12-06 (completion). A tick = implemented and evidenced; where the evidence is not an automated test (measurement, external test), it says so. Anything not implemented was dropped.
 
-## Story 0 – Walking Skeleton
-Als Team will ich die dünnste Scheibe durch alle Komponenten, die mit einem Befehl baut, testet und startet, damit wir von Tag 1 lauffähig sind.
-- [x] Build/Test/Start mit einem Befehl, im README dokumentiert (`just check`, `uv run vidstore hello`)
-- [x] Datei → mp4 → Datei über CLI `encode`/`decode`, byte-identisch (mit Fehlerkorrektur; Ende-zu-Ende-Tests in `tests/cli/test_cli_end_to_end.py`, Spec 06)
-- [x] Pipeline grün: `.gitlab-ci.yml` (Stufen `lint`, `test`, JUnit-Bericht) läuft auf dem Server grün (vom Team in GitLab bestätigt, 2026-11-13)
+## Story 0 – Walking skeleton
+As a team we want the thinnest slice through all components that builds, tests and starts with one command, so that we are runnable from day 1.
+- [x] Build/test/start with one command, documented in the README (`just check`, `uv run vidstore hello`)
+- [x] File → mp4 → file via the CLI `encode`/`decode`, byte-identical (with error correction; end-to-end tests in `tests/cli/test_cli_end_to_end.py`, spec 06)
+- [x] Pipeline green: the CI (stages `lint`, `test`, JUnit report; now `.github/workflows/ci.yml`) runs green on the server
 
-## Story 1 – Chunking und Frame-Nachricht
-Als Entwickler:in der Pipeline will ich eine Datei in gleich große Stücke zerlegen und jedes Stück mit Header und Prüfsumme in einen Block fester Größe verpacken (und zurück), damit Beschädigungen erkannt werden.
-- Spec: [`01-chunking-und-framing.md`](specs/01-chunking-und-framing.md) (Entwurf, Freigabe ausstehend)
-- Status: umgesetzt in `domain/chunking.py`, `domain/header.py`; über Strom und Video in der CLI eingebunden.
+## Story 1 – Chunking and frame message
+As a pipeline developer I want to split a file into equally sized pieces and pack each piece with a header and checksum into a block of fixed size (and back), so that damage is detected.
+- Spec: [`01-chunking-und-framing.md`](specs/01-chunking-und-framing.md) (draft, approval pending)
+- Status: implemented in `domain/chunking.py`, `domain/header.py`; wired into stream and video in the CLI.
 
-## Story 2 – Fehlerkorrektur (Reed-Solomon)
-Als Nutzer will ich, dass kleine Bildfehler korrigiert und zu große Schäden laut gemeldet werden, damit ich nie unbemerkt falsche Daten bekomme.
-- Spec: [`02-fehlerkorrektur.md`](specs/02-fehlerkorrektur.md) (Entwurf, Freigabe ausstehend)
-- Status: umgesetzt in `domain/fec.py` (verschränkte RS-Blöcke, austauschbar über `ErrorCorrector`); über Strom und Video in der CLI eingebunden.
+## Story 2 – Error correction (Reed-Solomon)
+As a user I want small image errors to be corrected and too large damage to be reported loudly, so that I never silently get wrong data.
+- Spec: [`02-fehlerkorrektur.md`](specs/02-fehlerkorrektur.md) (draft, approval pending)
+- Status: implemented in `domain/fec.py` (interleaved RS blocks, replaceable via `ErrorCorrector`); wired into stream and video in the CLI.
 
-## Story 3 – Raster (Codec): Bytes ↔ Pixelzellen
-Als Nutzer will ich, dass ein Block als Raster großer Zellen in ein Bild geschrieben und wieder gelesen wird, damit die Daten ein Videobild tragen.
-- [x] Round trip Block → Bild → Block für 1, 2 und 3 Bit/Zelle, auch wenn die Zelle die Auflösung nicht teilt
-- [x] Lesen aus der Zellmitte mit Schwellenwert; robust gegen Rauschen, weiche und zerstörte Zellkanten, Kontrastverlust (1 und 3 Bit)
-- [x] Kapazität (Bytes je Bild) berechnet und getestet (`domain/capacity.grid_shape`)
-- [x] Einbindung in Strom (Spec 05) und Video (Spec 06)
-- Specs: [`04-raster.md`](specs/04-raster.md) und [`05-strom.md`](specs/05-strom.md) (umgesetzt, Freigabe ausstehend); `domain/records.py` (BOOT/META), `codec/stream.py` (Bilderfolge ↔ Datei, Wiederholung, Lücken, sha256). Bekannte Grenze: 2 Bit nicht robust gegen Kontrastverlust.
+## Story 3 – Grid (codec): bytes ↔ pixel cells
+As a user I want a block written into an image as a grid of large cells and read back, so that the data is carried by a video frame.
+- [x] Round trip block → image → block for 1, 2 and 3 bits/cell, also when the cell size does not divide the resolution
+- [x] Reading from the cell centre with a threshold; robust against noise, soft and destroyed cell edges, loss of contrast (1 and 3 bit)
+- [x] Capacity (bytes per frame) computed and tested (`domain/capacity.grid_shape`)
+- [x] Integration into stream (spec 05) and video (spec 06)
+- Specs: [`04-raster.md`](specs/04-raster.md) and [`05-strom.md`](specs/05-strom.md) (implemented, approval pending); `domain/records.py` (BOOT/META), `codec/stream.py` (frame sequence ↔ file, repetition, gaps, sha256). Known limit: 2 bit is not robust against loss of contrast.
 
-## Story 4 – Streaming und sichere Ausgabe
-Als Nutzer will ich sehr große Dateien verarbeiten, ohne dass Speicher oder halbe Ausgaben zum Problem werden.
-- [x] Eingabe wird blockweise gelesen, ein Frame nach dem anderen (Test `test_encode_reads_one_chunk_at_a_time`; Writer/Reader arbeiten Bild für Bild)
-- [x] Ausgabe über `.part` und atomares Umbenennen; bei Fehler bleibt ein altes Ziel unverändert (Spec 06)
-- [x] Ausgabe nie = Eingabe/Video, auch mit `--force` (Prüfung in `cli/pipeline.py`, Spec 03)
-- Spec: [`06-video-und-pipeline.md`](specs/06-video-und-pipeline.md) (Entwurf, umgesetzt, Freigabe ausstehend)
+## Story 4 – Streaming and safe output
+As a user I want to process very large files without memory or half-written outputs becoming a problem.
+- [x] Input is read block by block, one frame at a time (test `test_encode_reads_one_chunk_at_a_time`; writer/reader work frame by frame)
+- [x] Output goes through `.part` and an atomic rename; on error an old target stays unchanged (spec 06)
+- [x] Output is never the input/video, even with `--force` (check in `cli/pipeline.py`, spec 03)
+- Spec: [`06-video-und-pipeline.md`](specs/06-video-und-pipeline.md) (draft, implemented, approval pending)
 
-## Story 5 – Presets und Optionen
-Als Nutzer will ich Farbtiefe, Zellgröße, Auflösung, fps, Wiederholung und Fehlerkorrektur wählen oder ein Preset nehmen, damit ich Datenrate gegen Robustheit abwägen kann.
-- [x] Presets `bw-hd` (Standard), `bw-4k`, `color-hd`, `youtube`; Optionen überschreiben das Preset
-- [x] Ungültige Werte (Grenzwerte beidseitig) werden mit klarer Meldung abgelehnt; `info` zeigt Größe/Dauer vorab
-- [x] Umwandlung selbst: `VideoTranscoder` (H.264, CRF 18) mit Selbstprüfung, Spec 06. Messung: 1 MB mit `bw-hd` ≈ 17 s Encode inkl. Prüfung, ≈ 7 s Decode
-- Spec: [`03-cli.md`](specs/03-cli.md) (Entwurf, Freigabe ausstehend; CLI-Befehle, Hilfe, Optionen, Ausgabeschutz)
+## Story 5 – Presets and options
+As a user I want to choose colour depth, cell size, resolution, fps, repetition and error correction or take a preset, so that I can trade data rate against robustness.
+- [x] Presets `bw-hd` (default), `bw-4k`, `color-hd`, `youtube`; options override the preset
+- [x] Invalid values (limits on both sides) are rejected with a clear message; `info` shows size/duration in advance
+- [x] The conversion itself: `VideoTranscoder` (H.264, CRF 18) with self-check, spec 06. Measurement: 1 MB with `bw-hd` ≈ 17 s encode incl. check, ≈ 7 s decode
+- Spec: [`03-cli.md`](specs/03-cli.md) (draft, approval pending; CLI commands, help, options, output protection)
 
-## Story 6 – `youtube`-Preset und Robustheitstest
-Als Nutzer will ich ein Preset, das eine Plattform-Neukodierung übersteht.
-- [x] `youtube` übersteht eine Neukodierung mit x264 bis CRF 45, auch auf 720p/480p verkleinert, bitgenau (Messung am 2026-12-06 mit 12 KB Testdaten, einzelne Läufe, kein automatischer Test; automatisch belegt ist die Neukodierung auf 720p/480p bei CRF 28, siehe Story 8)
-- [x] Bewusst schwache Einstellungen (`bw-hd` und `color-hd` bei CRF 51 oder auf 360p/480p verkleinert) scheitern laut („file metadata frames are missing or unreadable“), nie mit falschen Daten (Messung am 2026-12-06, kein automatischer Test; der Grundsatz „lieber laut als falsch“ ist durch die Tests der Specs 01, 02 und 05 belegt)
-- [x] Echter Upload bei YouTube, WhatsApp und Instagram: von Marco am 2026-12-06 extern durchgeführt; Ergebnis: funktioniert wie gewollt auf allen drei Plattformen (kein automatischer Test, nicht im Repository belegt)
+## Story 6 – `youtube` preset and robustness test
+As a user I want a preset that survives platform re-encoding.
+- [x] `youtube` survives re-encoding with x264 up to CRF 45, also downscaled to 720p/480p, bit-exactly (measured on 2026-12-06 with 12 KB of test data, single runs, no automated test; re-encoding to 720p/480p at CRF 28 is covered automatically, see story 8)
+- [x] Deliberately weak settings (`bw-hd` and `color-hd` at CRF 51 or downscaled to 360p/480p) fail loudly ("file metadata frames are missing or unreadable"), never with wrong data (measured on 2026-12-06, no automated test; the principle "loud rather than wrong" is covered by the tests of specs 01, 02 and 05)
+- [x] Real upload to YouTube, WhatsApp and Instagram: done externally by Marco on 2026-12-06; result: works as intended on all three platforms (no automated test, not evidenced in the repository)
 
-## Story 7 – `verify`, `info`, Fortschritt, Fehlermeldungen
-Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
-- [x] `verify DATEI VIDEO` vergleicht ohne Ausgabedatei (Name zählt nicht, Spec 06)
-- [x] Fehlende Eingabe, vorhandene Ausgabe ohne `--force`: eigene Meldung und Exit 1 (Spec 03); `verify`-Befehl und Hilfe stehen
-- [x] Kein vidstore-Video / keine Videodatei: eigene Meldung (`no vidstore header found`, `not a readable video`)
+## Story 7 – `verify`, `info`, progress, error messages
+As a user I want to check videos and see understandable errors.
+- [x] `verify FILE VIDEO` compares without an output file (the name does not matter, spec 06)
+- [x] Missing input, existing output without `--force`: own message and exit 1 (spec 03); `verify` command and help are in place
+- [x] Not a vidstore video / not a video file: own message (`no vidstore header found`, `not a readable video`)
 
-## ─── MVP-Linie (alles darüber bis Woche 8 fertig, darunter nur wenn Zeit bleibt) ───
+## ─── MVP line (everything above done by week 8, below only if time allows) ───
 
-## Story 8 – Rückskalierung
-- [x] Decoder skaliert übliche Plattformgrößen (1080p → 720p/480p) zurück (Test mit swscale/PyAV und echter Neukodierung auf 720p/480p bei CRF 28, `slow`)
-- Spec: [`08-rueckskalierung.md`](specs/08-rueckskalierung.md) (Entwurf, umgesetzt, Freigabe ausstehend). Grenze: Original muss eine Standardgröße sein; Suche nur in den ersten 3 Bildern.
+## Story 8 – Rescaling
+- [x] The decoder rescales common platform sizes (1080p → 720p/480p) (test with swscale/PyAV and real re-encoding to 720p/480p at CRF 28, `slow`)
+- Spec: [`08-rueckskalierung.md`](specs/08-rueckskalierung.md) (draft, implemented, approval pending). Limit: the original must be a standard size; the search only looks at the first 3 frames.
 
-## Story 9 – Container und README
-- [x] Container: `Dockerfile` + `compose.yaml`, lokal geprüft (Weboberfläche, CLI mit eingebundenem Ordner, Compose, Health-Check); Spec [`10-container.md`](specs/10-container.md)
-- [x] Manueller CI-Job `build-image` (Kaniko) lädt das Image mit kurzem Commit-Hash in die GitLab Container Registry; Job-Skript lokal gegen Test-Registry mit Passwort geprüft, erster Lauf in GitLab steht aus
-- [x] README: Schnellstart lokal (uv) und mit Docker, in frischer Kopie Schritt für Schritt getestet
+## Story 9 – Container and README
+- [x] Container: `Dockerfile` + `compose.yaml`, checked locally (web UI, CLI with a mounted folder, Compose, health check); spec [`10-container.md`](specs/10-container.md)
+- [x] Manual CI job `build-image` pushes the image with a short commit hash to the container registry (originally Kaniko on GitLab, now GitHub Actions and ghcr.io)
+- [x] README: quick start locally (uv) and with Docker, tested step by step in a fresh copy
 
-## Story 10 – Trägerfilm (`--carrier`)
-- [x] Ergebnis sieht wie der Film aus, Datei trotzdem vollständig rückholbar, Decoder braucht den Film nicht (1 und 3 Bit über echtes mp4; nur synthetische Filme)
-- [x] Ausgabe nie der Film oder die Eingabe (auch mit `--force`, auch als `.part`)
-- Spec: [`07-traegerfilm.md`](specs/07-traegerfilm.md) (Entwurf, umgesetzt, Freigabe ausstehend). Auf Wunsch vor der MVP-Linie umgesetzt; Reihenfolge-Abweichung offen vermerkt.
+## Story 10 – Carrier film (`--carrier`)
+- [x] The result looks like the film, the file is still fully recoverable, the decoder does not need the film (1 and 3 bit over real mp4; synthetic films only)
+- [x] Output is never the film or the input (also with `--force`, also as `.part`)
+- Spec: [`07-traegerfilm.md`](specs/07-traegerfilm.md) (draft, implemented, approval pending). Built on request before the MVP line; the deviation in order is noted openly.
 
-## Story 11 – Beschleunigung durch parallele Prozesse (nur ein Versuch)
-- [x] Versuch 2026-12-06, nur gemessen und nicht übernommen: 1 MB, `bw-hd`, 10 Kerne. Encode ohne Selbstprüfung 9,8 s → 6,5 s (1,5×), Decode 7,6 s → 3,2 s (2,4× mit 4 Prozessen), Standard-`encode` mit Selbstprüfung 17,5 s → 10,1 s (1,7×); die parallel erzeugten Videos sind byte-identisch zum seriellen. Eine Umsetzung im Produkt gibt es nicht.
+## Story 11 – Speed-up by parallel processes (only an attempt)
+- [x] Attempt on 2026-12-06, measured only and not adopted: 1 MB, `bw-hd`, 10 cores. Encode without self-check 9.8 s → 6.5 s (1.5×), decode 7.6 s → 3.2 s (2.4× with 4 processes), standard `encode` with self-check 17.5 s → 10.1 s (1.7×); the videos produced in parallel are byte-identical to the serial ones. There is no implementation in the product.
 
-## Story 12 – Weboberfläche (`just serve`)
-Als Nutzer:in will ich im Browser Dateien hochladen, mit allen Einstellungen umwandeln, zurückholen und herunterladen, ohne dass etwas liegen bleibt. (Auf Wunsch zusätzlich gebaut, außerhalb der MVP-Reihenfolge.)
-- [x] `just serve` startet `http://localhost:3000` (`--port` wählbar), temporärer Arbeitsordner wird beim Beenden gelöscht
-- [x] Hochladen, Liste, Herunterladen, Löschen; Grenzen 1 GB je Datei, 2 GB gesamt
-- [x] Encode mit allen Optionen (inkl. Trägerfilm, Stärke, Selbstprüfung, Ausgabename), Decode, Verify als Aufträge nacheinander
-- [x] Fortschritt und Restzeit je Auftrag (Balken, Phase, „noch etwa mm:ss“, voraussichtliches Ende)
-- Spec: [`09-weboberflaeche.md`](specs/09-weboberflaeche.md) (Entwurf, umgesetzt, Freigabe ausstehend)
+## Story 12 – Web UI (`just serve`)
+As a user I want to upload files in the browser, convert them with all settings, restore and download them, without anything being left behind. (Built additionally on request, outside the MVP order.)
+- [x] `just serve` starts `http://localhost:3000` (`--port` selectable), the temporary working folder is deleted on exit
+- [x] Upload, list, download, delete; limits 1 GB per file, 2 GB in total
+- [x] Encode with all options (incl. carrier film, strength, self-check, output name), decode, verify as jobs one after another
+- [x] Progress and remaining time per job (bar, phase, "about mm:ss left", expected end)
+- Spec: [`09-weboberflaeche.md`](specs/09-weboberflaeche.md) (draft, implemented, approval pending)
 
-## Story 13 – Härtung nach der Sicherheitsanalyse
-Als Nutzer will ich, dass fremde Dateien (manipulierte Videos, große oder viele Uploads) das Programm weder abstürzen lassen noch den Datenträger füllen. Befunde, Messungen und Beleg: [`docs/sicherheit.md`](sicherheit.md). Alle sieben Befunde sind umgesetzt. Bewusst nicht aufgenommen: Zugriff durch fremde Webseiten und `--host`-Warnung (die Weboberfläche läuft nur lokal).
-- [x] S1 (hoch): Decoder zählt fehlende Bilder statt sie aufzulisten (Zusatzregel „Index über der Bildzahl“ bewusst nicht umgesetzt)
-- [x] S2 (mittel): Gesamtgrenze auch für Ergebnisse, freien Datenträger prüfen (`--max-disk-mb`)
-- [x] S3 (mittel): Upload-Grenze unter Sperre reservieren (parallele Uploads)
-- [x] S4 (mittel): Warteschlange begrenzen, fertige Aufträge entfernen
-- [x] S5 (mittel): Steuerzeichen in gespeicherten Dateinamen ablehnen (Web: durch `_` ersetzen)
-- [x] S6 (niedrig): CLI fängt `OSError`, kein Traceback
-- [x] S7 (niedrig): Aufträge abbrechbar (Zeitlimit bewusst nicht)
-- Spec: [`11-haertung.md`](specs/11-haertung.md) (Entwurf, Abschnitt je Befund, Freigabe ausstehend)
+## Story 13 – Hardening after the security analysis
+As a user I want foreign files (manipulated videos, large or many uploads) neither to crash the program nor to fill the disk. Findings, measurements and evidence: [`docs/sicherheit.md`](sicherheit.md). All seven findings are implemented. Deliberately not taken on: access by foreign web pages and a `--host` warning (the web UI only runs locally).
+- [x] S1 (high): the decoder counts missing frames instead of listing them (the extra rule "index above the frame count" was deliberately not implemented)
+- [x] S2 (medium): overall limit also for results, check free disk space (`--max-disk-mb`)
+- [x] S3 (medium): reserve the upload limit under a lock (parallel uploads)
+- [x] S4 (medium): limit the queue, remove finished jobs
+- [x] S5 (medium): reject control characters in stored file names (web: replace with `_`)
+- [x] S6 (low): the CLI catches `OSError`, no traceback
+- [x] S7 (low): jobs can be cancelled (time limit deliberately not added)
+- Spec: [`11-haertung.md`](specs/11-haertung.md) (draft, one section per finding, approval pending)

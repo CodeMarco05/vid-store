@@ -1,49 +1,49 @@
-# Steckbrief – vidstore
+# Project profile – vidstore
 
-**Team:** Marco Brandt, Carlo Derouaux · **Stand:** 2026-12-06 (Abschluss; die Freigabe von Idee und Specs durch beide Mitglieder steht aus)
+**Team:** Marco Brandt, Carlo Derouaux · **As of:** 2026-12-06 (project completion; approval of the idea and the specs by both members is still pending)
 
 ## Vision
-Für Technikinteressierte, die ausprobieren wollen, wie weit sich Video als Datenkanal treiben lässt, ist vidstore ein Kommandozeilen-Experiment (mit lokaler Weboberfläche), das jede Datei als mp4-Video aus Pixelrastern speichert und bitgenau wieder herstellt, auch nach der Neu-Kodierung durch eine Videoplattform.
+For tech enthusiasts who want to find out how far video can be pushed as a data channel, vidstore is a command-line experiment (with a local web UI) that stores any file as an mp4 video of pixel grids and restores it bit-exactly, even after a video platform has re-encoded it.
 
-## Zielgruppe und Nutzungsszenario
-Technikinteressierte und Studierende, die Grenzen messen wollen: wie viele Bits passen in ein Bild, wie viel Kompression überlebt ein Muster, wie stark muss die Fehlerkorrektur sein. Nutzende rufen `vidstore encode datei out.mp4` auf, legen das Video ab (z. B. auf einer Videoplattform) und holen die Datei später mit `vidstore decode out.mp4` zurück; beide Richtungen prüfen sich selbst über eine Prüfsumme. Es ist ein Experiment, kein verlässliches Archiv.
+## Target audience and usage scenario
+Tech enthusiasts and students who want to measure limits: how many bits fit into one frame, how much compression a pattern survives, how strong the error correction has to be. Users run `vidstore encode file out.mp4`, put the video somewhere (e.g. on a video platform) and get the file back later with `vidstore decode out.mp4`; both directions check themselves with a checksum. It is an experiment, not a reliable archive.
 
-## Kernfunktionen (aus Nutzersicht)
-1. Ich kann eine beliebig große Datei in ein mp4-Video umwandeln und wieder zurückholen (Streaming, konstanter Speicher).
-2. Ich wähle Farbtiefe, Zellgröße, Auflösung, Bildrate, Wiederholung und Fehlerkorrektur oder nehme ein Preset (`bw-hd`, `bw-4k`, `color-hd`, `youtube`).
-3. Das `youtube`-Preset übersteht eine verlustbehaftete Neu-Kodierung und Skalierung (Reed-Solomon-Fehlerkorrektur).
-4. Encode und Decode prüfen sich selbst (CRC je Frame, sha256 je Datei) und liefern verständliche Fehler statt falscher Daten.
-5. Mit `--carrier film.mp4` sieht das Ergebnis wie ein Film aus.
-6. `just serve` startet eine lokale Weboberfläche (Hochladen, Umwandeln mit allen Optionen, Fortschritt, Abbrechen, Herunterladen); alles läuft auch als Container.
+## Core features (from the user's point of view)
+1. I can turn a file of any size into an mp4 video and get it back (streaming, constant memory).
+2. I choose colour depth, cell size, resolution, frame rate, repetition and error correction, or I take a preset (`bw-hd`, `bw-4k`, `color-hd`, `youtube`).
+3. The `youtube` preset survives lossy re-encoding and scaling (Reed-Solomon error correction).
+4. Encode and decode check themselves (CRC per frame, sha256 per file) and give understandable errors instead of wrong data.
+5. With `--carrier film.mp4` the result looks like a film.
+6. `just serve` starts a local web UI (upload, convert with all options, progress, cancel, download); everything also runs as a container.
 
 ## Scope
-| Im Scope | Bewusst nicht im Scope |
+| In scope | Deliberately out of scope |
 |---|---|
-| Befehle `encode`, `decode`, `verify`, `info`, `presets`, `serve` | Grafische Desktop-Anwendung (die lokale Weboberfläche ist im Scope) |
-| Streaming für große Dateien | Ton im Video |
-| Presets und Optionen | Verschlüsselung der Daten |
-| Chunking, Frame-Header mit CRC, Reed-Solomon-Fehlerkorrektur (verschränkt) | Reparatur gedroppter Frames, Zuschnitt-Erkennung |
-| Rückskalierung üblicher Plattformgrößen | Garantie, dass eine Plattform das Video akzeptiert (Nutzungsbedingungen) |
-| Trägerfilm-Modus, lokale Weboberfläche, Container-Image | Datenbank/Zustand zwischen Läufen (siehe Kriterien-Check, offen) |
+| Commands `encode`, `decode`, `verify`, `info`, `presets`, `serve` | Graphical desktop application (the local web UI is in scope) |
+| Streaming for large files | Audio in the video |
+| Presets and options | Encryption of the data |
+| Chunking, frame header with CRC, Reed-Solomon error correction (interleaved) | Repairing dropped frames, crop detection |
+| Rescaling common platform sizes | Guarantee that a platform accepts the video (terms of use) |
+| Carrier film mode, local web UI, container image | Database/state between runs (see criteria check, open) |
 
-## Kriterien-Check
-| Kriterium | Stand |
+## Criteria check
+| Criterion | Status |
 |---|---|
-| Persistente Daten | **OFFEN, nicht erfüllt:** vidstore ist zustandslos (Datei rein, Video raus). Entscheidung nötig: Abweichung mit Dozent abstimmen oder Persistenzteil ergänzen (z. B. SQLite-Experimentprotokoll). Siehe `docs/projekt-briefing.md` §9. |
-| ≥ 3 testbare Geschäftsregeln mit Randfällen | Erfüllt (umgesetzt und getestet): Chunking (leer, 1 Byte, genau ein Chunk, +1), Frame-Header (Sync, CRC, Länge, Index-Grenzen), Fehlerkorrektur (Limit pro Block, Burst, Schaden darüber scheitert laut). Weitere: Kapazität, Profil-Grenzen, Ausgabeschutz. |
-| Lauffähig | `just setup`, `just check` (Lint, Typen, Architekturregeln, Tests), `uv run vidstore ...`; dokumentiert im README. |
+| Persistent data | **OPEN, not met:** vidstore is stateless (file in, video out). A decision is needed: agree the deviation with the lecturer or add a persistence part (e.g. an SQLite experiment log). See `docs/projekt-briefing.md` §9. |
+| ≥ 3 testable business rules with edge cases | Met (implemented and tested): chunking (empty, 1 byte, exactly one chunk, +1), frame header (sync, CRC, length, index limits), error correction (limit per block, burst, damage beyond it fails loudly). Further: capacity, profile limits, output protection. |
+| Runnable | `just setup`, `just check` (lint, types, architecture rules, tests), `uv run vidstore ...`; documented in the README. |
 
-## Risiken und offene Fragen
-- Persistente Daten (siehe oben) – Hauptrisiko für die Bewertung.
-- Plattformkompression ist verlustbehaftet und unvorhersehbar: gemessen (Backlog Story 6) und am 2026-12-06 extern von Marco mit echten Uploads bei YouTube, WhatsApp und Instagram getestet, mit dem Ergebnis, dass es auf allen dreien wie gewollt funktioniert; eine Plattform kann Videos trotzdem anders neu kodieren oder löschen.
-- Lizenz: PyAV (BSD-3) bündelt FFmpeg 9.0.2 mit dem Encoder libx264, und x264 steht unter der GPL. Für die Weitergabe des Container-Images ist das rechtlich nicht geprüft.
-- Nutzungsbedingungen von Videoplattformen.
-- Specs 01–11 sind umgesetzt, aber noch nicht von beiden Teammitgliedern freigegeben.
-- Sicherheitsanalyse (2026-12-05, `docs/sicherheit.md`): 7 Befunde gemessen und behoben (Story 13, Spec 11). Bewusst nicht aufgenommen: Zugriff durch fremde Webseiten und `--host`-Warnung (die Weboberfläche läuft nur lokal). Niedrige Reste stehen in der Analyse.
+## Risks and open questions
+- Persistent data (see above) – the main risk for the assessment.
+- Platform compression is lossy and unpredictable: measured (backlog story 6) and tested externally by Marco on 2026-12-06 with real uploads to YouTube, WhatsApp and Instagram, with the result that it works as intended on all three; a platform may still re-encode videos differently or delete them.
+- Licence: PyAV (BSD-3) bundles FFmpeg 9.0.2 with the libx264 encoder, and x264 is under the GPL. This has not been checked legally for distributing the container image.
+- Terms of use of video platforms.
+- Specs 01–11 are implemented but not yet approved by both team members.
+- Security analysis (2026-12-05, `docs/sicherheit.md`): 7 findings measured and fixed (story 13, spec 11). Deliberately not taken on: access by foreign web pages and a `--host` warning (the web UI only runs locally). Low-severity leftovers are listed in the analysis.
 
-## Änderungsprotokoll
-| Datum | Änderung gegenüber der ersten Version | Grund |
+## Change log
+| Date | Change compared with the first version | Reason |
 |---|---|---|
-| 2026-11-13 | Erste Fassung aus dem Projekt-Briefing | Neustart nach Feedback zum ersten Anlauf |
-| 2026-12-05 | Neues Risiko: Sicherheitsbefunde S1–S7 offen (Story 13) | Sicherheits- und Stabilitätsanalyse, `docs/sicherheit.md` |
-| 2026-12-06 | Abschluss: Scope um Weboberfläche und Container ergänzt, Nicht-Umgesetztes gestrichen (Binary, Zuschnitt-/Frame-Reparatur, Fortsetzen von Encodes), Risiken aktualisiert | Projektabschluss; Plattformtest extern von Marco validiert |
+| 2026-11-13 | First version, derived from the project briefing | Fresh start after feedback on the first attempt |
+| 2026-12-05 | New risk: security findings S1–S7 open (story 13) | Security and stability analysis, `docs/sicherheit.md` |
+| 2026-12-06 | Completion: scope extended by web UI and container, unimplemented items dropped (binary, crop/frame repair, resuming encodes), risks updated | Project completion; platform test validated externally by Marco |

@@ -1,115 +1,114 @@
-# Projekt-Briefing (für Claude und andere Agenten-Sessions)
+# Project briefing (for Claude and other agent sessions)
 
-Zweck: Damit jede neue Session das Projekt ohne Vorwissen sauber aufbauen kann. Das hier ist die **Wissensbasis aus dem ersten Anlauf**, bewusst *ohne* dessen Code und Historie. Der erste Anlauf zählt nicht (Feedback: neu anfangen). Dieses Repo startet sauber; nichts aus dem alten Ordner wird kopiert oder importiert.
+Purpose: so that every new session can set the project up cleanly without prior knowledge. This is the **knowledge base from the first attempt**, deliberately *without* its code and history. The first attempt does not count (feedback: start over). This repo starts clean; nothing from the old folder is copied or imported.
 
-> **Status der Idee: Kandidat "vidstore", noch nicht bestätigt.** Marco und Carlo bestätigen die Idee (und die offene Frage "Persistente Daten", siehe §9), bevor `docs/steckbrief.md` ausgefüllt wird. Bis dahin ist dies ein Entwurf, kein Beschluss.
-> Alter Anlauf (nur zum Nachlesen, nicht Teil dieses Repos, nicht übernehmen): `~/Documents/software-entwicklung-pp`.
+> **Status of the idea: candidate "vidstore", not yet confirmed.** Marco and Carlo confirm the idea (and the open question "persistent data", see §9) before `docs/steckbrief.md` is filled in. Until then this is a draft, not a decision.
 
-Prozess und Git-Regeln: `CLAUDE.md`, `AGENTS.md`.
+Process and git rules: `CLAUDE.md`, `AGENTS.md`.
 
 ---
 
-## 1. Idee in einem Satz
-`vidstore`: ein Kommandozeilenwerkzeug, das **jede Datei als mp4-Video aus Pixelrastern** speichert und **bitgenau wieder herstellt**, auch nach einer verlustbehafteten Neu-Kodierung durch eine Videoplattform (z. B. YouTube). Optional sieht das Ergebnis wie ein beliebiger Film aus (`--carrier`), die Datei steckt in dessen Pixeln.
+## 1. The idea in one sentence
+`vidstore`: a command-line tool that stores **any file as an mp4 video of pixel grids** and restores it **bit-exactly**, even after lossy re-encoding by a video platform (e.g. YouTube). Optionally the result looks like an arbitrary film (`--carrier`), with the file hidden in its pixels.
 
-Charakter: Experiment ("cooles Projekt zum Ausprobieren"), keine Produktivsoftware. Grenzen ausloten: Bits pro Bild, überlebte Kompression, Zellgröße, Fehlerkorrektur, Wiederholung. Nebennutzen: Videoplattform als kostenloser Cloud-Speicher (Nutzungsbedingungen beachten, nur Experiment).
+Character: experiment ("a cool project to try things out"), not production software. Probe the limits: bits per frame, compression survived, cell size, error correction, repetition. Side benefit: a video platform as free cloud storage (mind the terms of use, experiment only).
 
-**Gegen den Kurs-Warnhinweis:** keine Kartei-Kopie, eigene Entscheidungen reichlich vorhanden.
+**Against the course warning:** no copy of a flashcard app, plenty of own decisions.
 
-## 2. Wie es funktioniert (Konzept)
-- Jedes Videobild ist ein Raster großer, einfarbiger **Zellen**. Eine Zelle trägt 1 Bit (Schwarz/Weiß, `bw`), 2 Bit (4 Graustufen, `gray`) oder 3 Bit (je Bit R/G/B, 8 Farben, `color`).
-- Decoder liest nur die **Zellmitte** und schwellt (bw: 128; gray: 3 Grenzen; color: je Kanal). Größere Zellen = robuster, weniger Daten.
-- Schutz: Reed-Solomon pro Block (verschränkt im Frame), CRC32 je Frame, sha256 + Größe der ganzen Datei im Stream-Header.
-- Grundsatz: **lieber lauter Fehler als falsche Datei.** Nie unbemerkt falsche Daten ausgeben.
-- Kein Zustand zwischen Läufen: Eingabe = Dateipfad, Ausgabe = Dateipfad; alles Nötige zum Decodieren steht im Video.
+## 2. How it works (concept)
+- Every video frame is a grid of large, single-coloured **cells**. A cell carries 1 bit (black/white, `bw`), 2 bit (4 grey levels, `gray`) or 3 bit (one bit each for R/G/B, 8 colours, `color`).
+- The decoder reads only the **cell centre** and applies a threshold (bw: 128; gray: 3 limits; color: per channel). Larger cells = more robust, less data.
+- Protection: Reed-Solomon per block (interleaved within the frame), CRC32 per frame, sha256 + size of the whole file in the stream header.
+- Principle: **a loud error rather than a wrong file.** Never output wrong data unnoticed.
+- No state between runs: input = file path, output = file path; everything needed for decoding is in the video.
 
-## 3. Wo liegt was (Schichten) – Zielstruktur
+## 3. What lives where (layers) – target structure
 
 ```
 src/vidstore/
-  domain/   reine Fachlogik, kein I/O, keine Bilder, kein CLI, kein av
-    profiles.py   Profile/Presets, Validierung (Zelle, Auflösung, fps, Wiederholung, Parität, Stärke)
-    capacity.py   wie viele Nutzbytes pro Frame, Frame-/Dauerberechnung
-    chunking.py   Datei -> gleich große Stücke, Padding des letzten
-    header.py     Frame-Header (Sync, Typ, Index, Länge, CRC), Stream-Metadaten (Name, Größe, sha256), BOOT-Record
-    fec.py        Reed-Solomon-Kapselung, Verschränkung
-    errors.py     VidstoreError + Unterklassen (erwartbare Fehler)
-  codec/    Bytes <-> Pixelraster (numpy); darf av NICHT importieren
-    grid.py           Zellraster, Rand/Schachbrett, Schwellen
-    frame_encoder.py  Nachricht -> Bild
-    frame_decoder.py  Bild -> Nachricht (Mitte abtasten, Rückskalierung)
-    stream.py         iter_stream_frames (BOOT/META/DATA inkl. Wiederholung), StreamDecoder
-  video/    einziger Ort mit PyAV (av)
-    writer.py   mp4 schreiben (H.264, libx264, CRF 18, yuv420p, konstante fps)
-    reader.py   Frames lesen
-    carrier.py  Trägerfilm als endlose Frame-Quelle (später)
-  cli/      dünn: Typer-Befehle (app.py), Anwendungsfälle + Prüfungen + Meldungen (pipeline.py)
-tests/      spiegelt die Schichten: domain/ codec/ video/ cli/
+  domain/   pure business logic, no I/O, no images, no CLI, no av
+    profiles.py   profiles/presets, validation (cell, resolution, fps, repetition, parity, strength)
+    capacity.py   how many payload bytes per frame, frame/duration calculation
+    chunking.py   file -> equally sized pieces, padding of the last one
+    header.py     frame header (sync, type, index, length, CRC), stream metadata (name, size, sha256), BOOT record
+    fec.py        Reed-Solomon wrapper, interleaving
+    errors.py     VidstoreError + subclasses (expected errors)
+  codec/    bytes <-> pixel grid (numpy); must NOT import av
+    grid.py           cell grid, border/checkerboard, thresholds
+    frame_encoder.py  message -> image
+    frame_decoder.py  image -> message (sample the centre, rescaling)
+    stream.py         iter_stream_frames (BOOT/META/DATA incl. repetition), StreamDecoder
+  video/    the only place with PyAV (av)
+    writer.py   write mp4 (H.264, libx264, CRF 18, yuv420p, constant fps)
+    reader.py   read frames
+    carrier.py  carrier film as an endless frame source (later)
+  cli/      thin: Typer commands (app.py), use cases + checks + messages (pipeline.py)
+tests/      mirrors the layers: domain/ codec/ video/ cli/
 ```
-Abhängigkeiten nur nach unten: `cli -> codec/video -> domain`. **Automatisch prüfen** (import-linter): domain importiert nichts aus codec/video/cli; nur `video` importiert `av`. Fehlermeldung muss Regel und Abhilfe nennen.
+Dependencies only point downwards: `cli -> codec/video -> domain`. **Check automatically** (import-linter): domain imports nothing from codec/video/cli; only `video` imports `av`. The error message must name the rule and the remedy.
 
-## 4. Was passiert wo (Abläufe)
+## 4. What happens where (flows)
 
-**Frame (eine Nachricht pro Bild):** `Sync 0xA5 | Typ | Index u32 | Länge u32 | CRC32 u32 | Nutzdaten`. Typ = `BOOT` (Einstellungen), `META` (Dateiname, Größe, sha256; msgpack/msgspec, ggf. mehrere Frames), `DATA` (Inhalt). Das **Sync-Byte** ist nötig: ein weißes/leeres Bild ist sonst per Reed-Solomon zum Nullwort korrigierbar und crc32(nichts)=0 → gälte als gültiger leerer Frame (echter Fehler im ersten Anlauf, Regressionstest Pflicht).
-**Strom:** `BOOT x4 | META x m | DATA x d`, jeder logische Frame `repeat`-mal gezeigt (einstellbares "Flackern"). BOOT: festes Layout ohne Vorwissen lesbar (bw, Zelle 16, Parität 32, Bildauflösung); enthält Farbtiefe, Zellgröße, fps, Wiederholung, Parität, Metadatenlänge, Originalauflösung, Trägerflag, Stärke, Formatversion.
-**Fehlerkorrektur:** Blöcke ≤255 Byte (davon `nsym` Parität), im Frame verschränkt; bis `nsym/2` falsche Bytes je Block korrigierbar; darüber scheitert der Frame laut. `--fec` Standard 32, `youtube` 64.
+**Frame (one message per image):** `Sync 0xA5 | type | index u32 | length u32 | CRC32 u32 | payload`. Type = `BOOT` (settings), `META` (file name, size, sha256; msgpack/msgspec, possibly several frames), `DATA` (content). The **sync byte** is needed: otherwise a white/empty image can be corrected by Reed-Solomon to the zero word and crc32(nothing)=0 would make it count as a valid empty frame (a real bug in the first attempt, regression test mandatory).
+**Stream:** `BOOT x4 | META x m | DATA x d`, every logical frame shown `repeat` times (adjustable "flicker"). BOOT: fixed layout readable without prior knowledge (bw, cell 16, parity 32, image resolution); contains colour depth, cell size, fps, repetition, parity, metadata length, original resolution, carrier flag, strength, format version.
+**Error correction:** blocks ≤255 bytes (of which `nsym` parity), interleaved within the frame; up to `nsym/2` wrong bytes per block can be corrected; beyond that the frame fails loudly. `--fec` default 32, `youtube` 64.
 
-**Encode:** (1) Pipeline prüft Eingabe, Optionen, Ausgabepfad. (2) Lesedurchlauf 1: sha256 + Größe → exakte Framezahl/Dauer (`info` zeigt vorab). (3) `iter_stream_frames` liefert Frame für Frame (konstanter Speicher). (4) Writer schreibt nach `<out>.part`. (5) **Selbstvalidierung:** `.part` wird decodiert, sha256 verglichen; nur bei Treffer `os.replace` auf Ausgabe, sonst aufräumen + Exit 1. `--no-verify` überspringt das.
-**Decode:** BOOT suchen (bis 300 Frames, sonst "kein vidstore-Header") → bei kleinerer Auslieferung (720p/480p) übliche Größen gleichen Seitenverhältnisses probieren, danach bilinear (numpy) auf Originalauflösung zurück → pro Frame Sync/Länge/CRC prüfen, RS korrigieren, Kopien und restliche BOOT-Frames überspringen, fehlende Indizes melden → in `<out>.part` schreiben → Größe+sha256 prüfen → erst dann umbenennen. Ausgabename optional (sonst gespeicherter Name).
+**Encode:** (1) The pipeline checks input, options, output path. (2) Read pass 1: sha256 + size → exact frame count/duration (`info` shows it in advance). (3) `iter_stream_frames` delivers frame by frame (constant memory). (4) The writer writes to `<out>.part`. (5) **Self-validation:** `.part` is decoded and sha256 compared; only on a match `os.replace` onto the output, otherwise clean up + exit 1. `--no-verify` skips this.
+**Decode:** look for BOOT (up to 300 frames, otherwise "no vidstore header") → for smaller delivery (720p/480p) try common sizes with the same aspect ratio, then scale back bilinearly (numpy) to the original resolution → per frame check sync/length/CRC, correct RS, skip copies and remaining BOOT frames, report missing indices → write to `<out>.part` → check size + sha256 → only then rename. Output name optional (otherwise the stored name).
 
-**Trägerfilm (`--carrier`, optional, spät):** Differenzcodierung: zwei Nachbarzellen = 1 Symbol; `Mitte` = Filmwert (begrenzt auf [Stärke, 255−Stärke]), `links = Mitte ± Stärke`, `rechts = Mitte ∓ Stärke`; Decoder vergleicht nur Nachbarn → braucht Film nicht. `--strength` 8–120 (Standard 32). Film wird per Cover-Zuschnitt skaliert, nach Zeitstempel auf fps abgebildet, geloopt/gekürzt (Daten bestimmen die Länge). BOOT-Frames bleiben reines S/W ohne Film. Kapazität etwa halbiert.
+**Carrier film (`--carrier`, optional, late):** differential coding: two neighbouring cells = 1 symbol; `centre` = film value (clamped to [strength, 255−strength]), `left = centre ± strength`, `right = centre ∓ strength`; the decoder only compares neighbours → does not need the film. `--strength` 8–120 (default 32). The film is scaled by a cover crop, mapped to fps by timestamp, looped/cut (the data determines the length). BOOT frames stay pure b/w without the film. Capacity roughly halves.
 
 ## 5. CLI
 ```
-vidstore encode <datei> <out.mp4> [--preset NAME] [--color 1|2|3] [--cell-size N] [--resolution WxH]
-                                  [--fps N] [--repeat N] [--fec N] [--carrier film.mp4] [--strength N] [--force] [--no-verify]
+vidstore encode <file> <out.mp4> [--preset NAME] [--color 1|2|3] [--cell-size N] [--resolution WxH]
+                                 [--fps N] [--repeat N] [--fec N] [--carrier film.mp4] [--strength N] [--force] [--no-verify]
 vidstore decode <video.mp4> [<out>]
-vidstore verify <datei> <video.mp4>
-vidstore info   <datei|video>      # Kapazität, Dauer, Profil, sha256
+vidstore verify <file> <video.mp4>
+vidstore info   <file|video>      # capacity, duration, profile, sha256
 vidstore presets
 ```
-Presets: `bw-hd` (Standard), `bw-4k`, `color-hd`, `youtube` (1080p, S/W, Zelle 16, 30 fps, Wiederholung 2, FEC 64). Jede Option überschreibt das Preset. Erwartbare Fehler → eigene Klasse → kurze Meldung + Exit 1, kein Stacktrace. Ausgabe nie = Eingabe/Träger/zu dekodierendes Video, **auch nicht mit `--force`** (Datenverlust im ersten Anlauf durch vertauschte Argumente).
+Presets: `bw-hd` (default), `bw-4k`, `color-hd`, `youtube` (1080p, b/w, cell 16, 30 fps, repetition 2, FEC 64). Every option overrides the preset. Expected errors → own class → short message + exit 1, no stack trace. Output is never input/carrier/the video to decode, **not even with `--force`** (data loss in the first attempt through swapped arguments).
 
-## 6. Testbare Fachregeln (Kurskriterium ≥ 3, mit Randfällen)
-| Regel | Randfälle |
+## 6. Testable business rules (course criterion ≥ 3, with edge cases)
+| Rule | Edge cases |
 |---|---|
-| Kapazität/Dauer je Profil | Zelle teilt Auflösung nicht (Rest bleibt weiß), zu kleines Bild (mind. 1 Nutzbyte), Farbtiefe 1/2/3, Wiederholung verlängert |
-| Chunking | leere Datei, 1 Byte, genau 1 Frame, 1 Frame + 1 Byte, Padding |
-| Fehlerkorrektur | kein Schaden, genau am Limit, darüber → laut scheitern |
-| Frame-Header | leeres Bild ≠ Frame, abgeschnitten, falsche CRC, fehlender Index |
-| Profil-Validierung | Grenzwerte beidseitig (Stärke 8/120 ok, 7/121 nicht), unbekanntes Preset |
-| Ausgabeschutz | `--force` ändert nichts, vertauschte Argumente |
-| Integrität | sha256/Größe weicht ab, Video endet zu früh, mehr Daten als angekündigt |
+| Capacity/duration per profile | cell does not divide the resolution (remainder stays white), image too small (at least 1 payload byte), colour depth 1/2/3, repetition lengthens |
+| Chunking | empty file, 1 byte, exactly 1 frame, 1 frame + 1 byte, padding |
+| Error correction | no damage, exactly at the limit, beyond it → fail loudly |
+| Frame header | empty image ≠ frame, truncated, wrong CRC, missing index |
+| Profile validation | limits on both sides (strength 8/120 ok, 7/121 not), unknown preset |
+| Output protection | `--force` changes nothing, swapped arguments |
+| Integrity | sha256/size differs, video ends too early, more data than announced |
 
-## 7. Technologie (Vorschlag aus Anlauf 1, im neuen Anlauf neu bestätigen)
-Python 3.13 + uv · Typer (CLI) · numpy · PyAV (`av`, ffmpeg im Wheel) · reedsolo · msgspec · stdlib `struct`/`zlib`/`hashlib` · Tests: pytest, Hypothesis, pytest-cov; ffmpeg-CLI nur als Test-Werkzeug (Kompressionssimulation) · ruff, mypy strict, import-linter · `just` als Einstieg (`just check` = ein Prüfbefehl: ruff, mypy, import-linter, pytest) · PyInstaller für Binary · Woche 8: pip-audit, pip-licenses, gitleaks.
-Neue Abhängigkeiten nur nach Diskussion; jede prüfen (existiert, nötig, aktuell, Lizenz). **Lizenz:** PyAV bündelt ffmpeg/x264 (GPL-Anteile möglich) → vor Weitergabe des Binaries klären (Fallback: LGPL-Encoder).
-Der Stack ist eine Teamentscheidung (Entscheidungsprotokoll in `docs/architektur.md`); hier steht nur, was funktioniert hat.
+## 7. Technology (proposal from attempt 1, to be confirmed again in the new attempt)
+Python 3.13 + uv · Typer (CLI) · numpy · PyAV (`av`, ffmpeg in the wheel) · reedsolo · msgspec · stdlib `struct`/`zlib`/`hashlib` · tests: pytest, Hypothesis, pytest-cov; ffmpeg CLI only as a test tool (compression simulation) · ruff, mypy strict, import-linter · `just` as entry point (`just check` = one check command: ruff, mypy, import-linter, pytest) · PyInstaller for a binary · week 8: pip-audit, pip-licenses, gitleaks.
+New dependencies only after discussion; check each one (exists, needed, current, licence). **Licence:** PyAV bundles ffmpeg/x264 (GPL parts possible) → clarify before distributing the binary (fallback: LGPL encoder).
+The stack is a team decision (decision log in `docs/architektur.md`); this only records what worked.
 
-## 8. Story-Reihenfolge (maßgeblich: `docs/backlog.md`; Team entscheidet)
-0 Walking Skeleton · 1 Chunking + Frame-Nachricht (Spec 01, umgesetzt) · 2 Fehlerkorrektur Reed-Solomon (Spec 02, umgesetzt) · 3 Raster/Codec · 4 Streaming + sichere Ausgabe · 5 Presets/Optionen · 6 `youtube`-Preset + Robustheitstest · 7 `verify`/`info`/Fehlermeldungen — **MVP-Linie** — 8 Rückskalierung · 9 Binary · 10 Trägerfilm · 11 Beschleunigung.
-Stand 2026-11-13: Chunking, Frame-Header und Fehlerkorrektur sind als eigenständige, austauschbare `domain`-Module implementiert und getestet (siehe `docs/architektur.md`, Abschnitt Datenformat und Fehlerkorrektur).
+## 8. Story order (authoritative: `docs/backlog.md`; the team decides)
+0 walking skeleton · 1 chunking + frame message (spec 01, implemented) · 2 Reed-Solomon error correction (spec 02, implemented) · 3 grid/codec · 4 streaming + safe output · 5 presets/options · 6 `youtube` preset + robustness test · 7 `verify`/`info`/error messages — **MVP line** — 8 rescaling · 9 binary · 10 carrier film · 11 speed-up.
+As of 2026-11-13: chunking, frame header and error correction are implemented and tested as standalone, replaceable `domain` modules (see `docs/architektur.md`, section data format and error correction).
 
-## 9. Offene Entscheidungen (vor Steckbrief klären)
-1. **Persistente Daten (Kurskriterium 1).** Anlauf 1 hatte bewusst keine Datenbank ("zustandslos") und wollte das mit dem Dozenten klären; ob das mit zum Neustart-Feedback gehört, ist **nicht bekannt**. Marco fragen / Feedback nachlesen. Optionen, die das Team entscheiden muss: (a) Abweichung mit Dozent abstimmen; (b) echten Persistenzteil ergänzen, z. B. SQLite-Bibliothek für Jobs/Presets/Messreihen ("Experiment-Log": Profil → gemessene Kapazität/Überlebensrate bei CRF X); (c) anderes Projekt. Der Agent hatte in Anlauf 1 SQLite für Presets/Job-Historie vorgeschlagen, das Team lehnte ab. Nicht eigenmächtig entscheiden.
-2. Zielplattform-Preset: 1080p30 oder 720p? (Fehlerkorrektur-Standard `nsym` 32/`youtube` 64 ist Vorschlag.)
-   *Entschieden 2026-11-13 (Agent, Team bestätigt noch):* Fehlerkorrektur = Reed-Solomon mit `reedsolo`, verschränkt (Spec 02).
-3. Teamnamen und Stand-Datum für Steckbrief (Marco Brandt, Carlo Derouaux).
-4. Abstimmung der Idee mit dem Dozenten (Woche 4).
+## 9. Open decisions (clarify before the project profile)
+1. **Persistent data (course criterion 1).** Attempt 1 deliberately had no database ("stateless") and wanted to clarify this with the lecturer; whether this was part of the feedback for the restart is **not known**. Ask Marco / reread the feedback. Options the team has to decide: (a) agree the deviation with the lecturer; (b) add a real persistence part, e.g. an SQLite library for jobs/presets/measurement series ("experiment log": profile → measured capacity/survival rate at CRF X); (c) a different project. The agent had proposed SQLite for presets/job history in attempt 1, the team rejected it. Do not decide on your own.
+2. Target platform preset: 1080p30 or 720p? (The error correction default `nsym` 32/`youtube` 64 is a proposal.)
+   *Decided 2026-11-13 (agent, team still to confirm):* error correction = Reed-Solomon with `reedsolo`, interleaved (spec 02).
+3. Team names and date for the project profile (Marco Brandt, Carlo Derouaux).
+4. Agree the idea with the lecturer (week 4).
 
-## 10. Lehren aus Anlauf 1 (Fehler des Agenten – diesmal vermeiden)
-- Gerüst-Stubs: unvollständige Docstrings → ruff/mypy vor dem Commit laufen lassen. `git add -A` nahm einen Kursordner mit auf → **Dateien gezielt stagen**, vor dem Commit `git status`/`git show --stat` prüfen.
-- Blankes Bild galt als gültiger Frame → Sync-Byte + Regressionstest.
-- BOOT-Kopien wurden als Datenframes gelesen, wenn das Datenprofil dem BOOT-Layout glich → Regressionstest.
-- Rückskalier-Suche skalierte jeden Frame eines Nicht-vidstore-Videos bis 4K (minutenlang) → Kandidaten nur für die ersten Frames; Hot-Paths sofort mit Laufzeittest absichern.
-- Testhelfer mit Python-Pixelschleifen (>2 min) → vektorisieren (numpy).
-- `--force` prüfte nur "Ausgabe existiert", nicht "Ausgabe ist Eingabe" → bei jedem Befehl mit mehreren Dateiargumenten und Überschreiben sofort fragen: was passiert bei vertauschten Argumenten?
-- PyInstaller-Binary mit `cli/app.py` als Einstieg druckte nichts (`app()` nie aufgerufen) → Smoke-Test fürs Binary (`just test-binary`); bei "geht nicht" zuerst Bauart/Version erfragen.
-- `just`-Rezepte: optionaler Positionsparameter fing `--force` ab → Variablen/`*OPTIONS` statt Positionsparameter.
-- Fehler wurden meist durch Tests bemerkt, nicht durch Lesen → Tests zuerst, Diff-Review ernst nehmen.
-- Spec wurde nach Umsetzung nur von einer Person freigegeben und nach dem Code geschrieben → diesmal: **Spec vorher, Freigabe beider Teammitglieder (Namen + Datum)**, dann Tests, dann Code.
-- Das Persistenz-Kriterium wurde erst spät adressiert → früh klären (§9).
-- Messungen (Stärke, Robustheit) nur mit synthetischem Träger → mit echtem Film prüfen.
+## 10. Lessons from attempt 1 (agent mistakes – avoid this time)
+- Scaffold stubs: incomplete docstrings → run ruff/mypy before committing. `git add -A` picked up a course folder → **stage files selectively**, check `git status`/`git show --stat` before committing.
+- A blank image counted as a valid frame → sync byte + regression test.
+- BOOT copies were read as data frames when the data profile resembled the BOOT layout → regression test.
+- The rescale search scaled every frame of a non-vidstore video up to 4K (minutes) → candidates only for the first frames; secure hot paths with a runtime test right away.
+- Test helpers with Python pixel loops (>2 min) → vectorise (numpy).
+- `--force` only checked "output exists", not "output is input" → for every command with several file arguments and overwriting, ask right away: what happens with swapped arguments?
+- A PyInstaller binary with `cli/app.py` as entry point printed nothing (`app()` never called) → smoke test for the binary (`just test-binary`); when told "it doesn't work", first ask for the build type/version.
+- `just` recipes: an optional positional parameter swallowed `--force` → variables/`*OPTIONS` instead of positional parameters.
+- Errors were mostly noticed by tests, not by reading → tests first, take diff review seriously.
+- The spec was approved by only one person after the implementation and written after the code → this time: **spec first, approval by both team members (names + date)**, then tests, then code.
+- The persistence criterion was only addressed late → clarify early (§9).
+- Measurements (strength, robustness) only with a synthetic carrier → check with a real film.
 
-## 11. Dokumentationspflichten (Erinnerung)
-Nach jedem Schritt: Architekturentscheidungen ins Entscheidungsprotokoll, **inkl. abgelehnter Agent-Vorschläge**; bewusste Entscheidungen gegen den Agenten sichtbar machen. Commits nur auf Ansage; beide Personen committen unter eigenem Namen.
+## 11. Documentation duties (reminder)
+After every step: architecture decisions into the decision log, **including rejected agent proposals**; make deliberate decisions against the agent visible. Commits only when told; both people commit under their own name.
