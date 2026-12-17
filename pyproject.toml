@@ -3,8 +3,8 @@ name = "vidstore"
 version = "0.1.0"
 description = "Store any file as an mp4 video of pixel grids and restore it."
 authors = [
-    { name = "Marco Brandt", email = "20681@nordakademie.de" },
-    { name = "Carlo Derouaux", email = "20874@nordakademie.de" },
+    { name = "Marco Brandt", email = "105509563+CodeMarco05@users.noreply.github.com" },
+    { name = "Carlo Derouaux", email = "73304519+CarloDerouaux@users.noreply.github.com" },
 ]
 requires-python = ">=3.13"
 dependencies = [
