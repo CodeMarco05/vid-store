@@ -171,12 +171,12 @@ Die Schichten dürfen nur nach unten abhängen; `import-linter` erzwingt das bei
 - Die Messungen und die behobenen Befunde stehen in [`docs/sicherheit.md`](docs/sicherheit.md).
 - vidstore ist ein Experiment, kein Archiv: Eine Plattform kann Videos löschen oder stärker komprimieren, als die Fehlerkorrektur verkraftet. Dann scheitert das Decodieren laut, es gibt keine falsche Datei.
 
-## CI (GitLab)
+### CI (GitLab)
 `.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Kleine Video-Tests (480×320, PyAV mit gebündeltem ffmpeg) laufen auch in CI; die langsamen Tests (`just test-all`: große Presets, 1-MB-Laufzeit, Neukodierung auf 720p/480p, ca. 50 s) noch nicht.
 
 Stufe `build` (nur **manuell**): In GitLab unter *Build › Pipelines* beim Job `build-image` auf ▶ klicken (erst möglich, wenn `lint` und `test` grün sind). Der Job baut das `Dockerfile` mit Kaniko (kein privilegierter Runner nötig) und lädt es in die Container Registry des Projekts als `registry…/softwareentwicklung-pp:<kurzer Commit-Hash>` (z. B. `:bfa48b1c`). Anmeldung über die eingebauten Job-Zugangsdaten; die Registry muss für das Projekt eingeschaltet sein. Danach: `docker pull <Registry-Pfad>:<Hash>`.
 
-## Definition of Done
+### Definition of Done
 Eine Story ist fertig, wenn
 - [ ] alle Akzeptanzkriterien erfüllt und durch Tests belegt sind,
 - [ ] `just check` grün ist (lokal und in CI),
@@ -184,5 +184,5 @@ Eine Story ist fertig, wenn
 - [ ] verworfene oder angepasste Agent-Vorschläge notiert sind,
 - [ ] Steckbrief, Backlog und Architektur noch stimmen oder aktualisiert wurden.
 
-## Projektstruktur
+### Projektstruktur
 `src/vidstore/{domain,codec,video,service,cli,web}`, `tests/` spiegelt die Schichten, `scripts/` erzeugt Beispieldaten für `just showcase-*`, `Dockerfile`/`compose.yaml` für den Container, `docs/` enthält Steckbrief, Backlog, Architektur, Specs und Tagebuch, `project-course/` das laufende Arbeitsprotokoll.
