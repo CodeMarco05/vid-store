@@ -84,7 +84,7 @@ Zusätzliche Optionen werden durchgereicht, z. B. `just video daten.zip daten.mp
 
 # Technischer Teil
 
-Weiterführende Unterlagen: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md), [`docs/steckbrief.md`](docs/steckbrief.md), [`docs/backlog.md`](docs/backlog.md), Specs in [`docs/specs/`](docs/specs/), [`docs/sicherheit.md`](docs/sicherheit.md), [`docs/tagebuch.md`](docs/tagebuch.md).
+Weiterführende Unterlagen: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md), [`docs/steckbrief.md`](docs/steckbrief.md), [`docs/backlog.md`](docs/backlog.md), Specs in [`docs/specs/`](docs/specs/), [`docs/sicherheit.md`](docs/sicherheit.md).
 
 vidstore macht aus einer beliebigen Datei ein Video, in dem jedes Bild ein Raster aus großen schwarzen/weißen (oder farbigen) Zellen ist. Jede Zelle trägt 1 bis 3 Bit. Weil das Video verlustbehaftet neu kodiert werden darf (z. B. von einer Videoplattform), ist alles mehrfach geschützt, und beim Zurückholen wird nie eine falsche Datei ausgegeben: entweder stimmt sie bitgenau, oder es gibt eine klare Fehlermeldung.
 
@@ -185,4 +185,4 @@ Eine Story ist fertig, wenn
 - [ ] Steckbrief, Backlog und Architektur noch stimmen oder aktualisiert wurden.
 
 ### Projektstruktur
-`src/vidstore/{domain,codec,video,service,cli,web}`, `tests/` spiegelt die Schichten, `scripts/` erzeugt Beispieldaten für `just showcase-*`, `Dockerfile`/`compose.yaml` für den Container, `docs/` enthält Steckbrief, Backlog, Architektur, Specs und Tagebuch, `project-course/` das laufende Arbeitsprotokoll.
+`src/vidstore/{domain,codec,video,service,cli,web}`, `tests/` spiegelt die Schichten, `scripts/` erzeugt Beispieldaten für `just showcase-*`, `Dockerfile`/`compose.yaml` für den Container, `docs/` enthält Steckbrief, Backlog, Architektur, Specs.
