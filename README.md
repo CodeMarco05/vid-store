@@ -1,10 +1,31 @@
 # vidstore
 
-Speichert jede Datei als mp4-Video aus Pixelrastern und stellt sie bitgenau wieder her (Projekt WP057 "Software mit KI entwickeln"). Status: `encode`, `decode`, `verify`, `info` und `presets` funktionieren (H.264-mp4, Fehlerkorrektur, Selbstprüfung), auch mit Trägerfilm (`--carrier`). Auf Plattformgröße verkleinerte Videos (z. B. 1080p als 720p/480p) werden erkannt und zurückskaliert. `just serve` startet eine lokale Weboberfläche auf `http://localhost:3000`; alles läuft auch als Container. Echte Uploads bei YouTube, WhatsApp und Instagram hat Marco am 2026-12-06 extern getestet; es funktionierte auf allen dreien wie gewollt. vidstore ist zustandslos (keine Datenbank); das Kurskriterium „persistente Daten“ ist im Steckbrief als offen vermerkt. Wie es technisch funktioniert, steht am Ende dieser Datei.
+vidstore speichert jede Datei als mp4-Video und holt sie bitgenau wieder heraus. Das Video besteht aus Bildern mit schwarzen und weißen (oder farbigen) Zellen, die die Bytes der Datei tragen. Es übersteht Neukodierung und Verkleinerung, etwa durch YouTube, WhatsApp oder Instagram. Ein Video kann auch wie ein normaler Film aussehen (`--carrier`). Beim Zurückholen kommt entweder genau die Originaldatei heraus oder eine klare Fehlermeldung, nie eine falsche Datei.
 
-Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md). Weitere Unterlagen: [`docs/steckbrief.md`](docs/steckbrief.md), [`docs/backlog.md`](docs/backlog.md), Specs in [`docs/specs/`](docs/specs/), Sicherheitsanalyse [`docs/sicherheit.md`](docs/sicherheit.md), Tagebuch [`docs/tagebuch.md`](docs/tagebuch.md).
+Es gibt eine Kommandozeile (`encode`, `decode`, `verify`, `info`, `presets`) und eine lokale Weboberfläche. vidstore ist ein Experiment (Projekt WP057 „Software mit KI entwickeln“), kein Archiv: Eine Plattform kann Videos löschen oder stärker komprimieren, als die Fehlerkorrektur verkraftet.
 
-## Schnellstart A: lokal mit uv
+## Benutzung
+
+Datei in ein Video verwandeln und zurückholen:
+```
+vidstore encode daten.zip daten.mp4
+vidstore decode daten.mp4 zurueck.zip
+```
+Weboberfläche: `just serve` und `http://localhost:3000` öffnen (Docker-Variante siehe unten).
+
+Alle Befehle:
+```
+vidstore encode INPUT OUTPUT.mp4 [--preset bw-hd|bw-4k|color-hd|youtube] [--color 1-3] [--cell-size 4-64]
+                                 [--resolution WxH] [--fps 1-60] [--repeat 1-10] [--fec 2-254] [--force] [--no-verify]
+                                 [--carrier FILM.mp4] [--strength 8-120]
+vidstore decode VIDEO [OUTPUT] [--force]
+vidstore verify FILE VIDEO
+vidstore info FILE [Profil-Optionen wie bei encode]     # Größe und Dauer vorab berechnen
+vidstore presets
+```
+`vidstore <befehl> --help` zeigt Details und ein Beispiel. Fehler erscheinen als `Error: …` mit Exit-Code 1. Eine Ausgabe überschreibt nie die Eingabe, den Trägerfilm oder das Video, auch nicht mit `--force`. Mit `--carrier` sieht das Video wie der Film aus (1 oder 3 Bit, etwa halbe Kapazität); `decode` braucht den Film nicht. Für Videoplattformen ist `--preset youtube` gedacht.
+
+## Installation A: lokal mit uv
 
 **Voraussetzungen**
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (≥ 0.11; verwaltet Python und alle Pakete), z. B. `brew install uv` oder `curl -LsSf https://astral.sh/uv/install.sh | sh`
@@ -14,8 +35,8 @@ Konzept und Architektur: [`docs/projekt-briefing.md`](docs/projekt-briefing.md),
 
 **Einrichten und starten**
 ```
-git clone https://gitlab2.nordakademie.de/marco-brandt/softwareentwicklung-pp.git
-cd softwareentwicklung-pp
+git clone https://github.com/CodeMarco05/vid-store.git
+cd vid-store
 just setup                 # = uv sync: Python 3.13 + alle Abhängigkeiten genau nach uv.lock in .venv/
 just check                 # Lint, Typen, Architekturregeln, schnelle Tests (wie in CI)
 uv run vidstore --help     # die Kommandozeile (oder: just run --help)
@@ -23,7 +44,7 @@ just serve                 # Weboberfläche auf http://localhost:3000 (anderer P
 ```
 Ohne just geht alles auch direkt mit uv: `uv sync`, `uv run vidstore serve`, `uv run pytest -m "not slow"`.
 
-## Schnellstart B: mit Docker
+## Installation B: mit Docker
 
 **Voraussetzung:** Docker (Docker Desktop oder Engine mit Compose v2). uv, Python und just sind dafür nicht nötig.
 
@@ -45,7 +66,7 @@ Kurzformen: `just docker-build`, `just docker-serve [PORT]`, `just docker-run en
 
 Der Port wird nur auf `127.0.0.1` veröffentlicht, also nur von diesem Rechner aus erreichbar. Das Image läuft ohne Root-Rechte, enthält nur das fertige Programm (keine Quellen, kein uv) und prüft sich per Health-Check.
 
-## Befehle
+## just-Befehle
 `just` ohne Argument listet alle Befehle, gruppiert. `just` immer im Projektordner aufrufen: relative Pfade gelten von dort, und `decode` ohne OUTPUT schreibt dorthin.
 
 | Gruppe | Befehle |
@@ -59,35 +80,11 @@ Der Port wird nur auf `127.0.0.1` veröffentlicht, also nur von diesem Rechner a
 
 Zusätzliche Optionen werden durchgereicht, z. B. `just video daten.zip daten.mp4 --force --fps 24`. `sample/` wird erzeugt und nie eingecheckt.
 
-## Benutzung
-```
-vidstore encode INPUT OUTPUT.mp4 [--preset bw-hd|bw-4k|color-hd|youtube] [--color 1-3] [--cell-size 4-64]
-                                 [--resolution WxH] [--fps 1-60] [--repeat 1-10] [--fec 2-254] [--force] [--no-verify]
-                                 [--carrier FILM.mp4] [--strength 8-120]
-vidstore decode VIDEO [OUTPUT] [--force]
-vidstore verify FILE VIDEO
-vidstore info FILE [Profil-Optionen wie bei encode]     # Größe und Dauer vorab berechnen
-vidstore presets
-```
-`vidstore <befehl> --help` zeigt Details und ein Beispiel. Fehler erscheinen als `Error: …` mit Exit-Code 1. Eine Ausgabe überschreibt nie die Eingabe, den Trägerfilm oder das Video, auch nicht mit `--force`. Mit `--carrier` sieht das Video wie der Film aus (1 oder 3 Bit, etwa halbe Kapazität); `decode` braucht den Film nicht.
+---
 
-## CI (GitLab)
-`.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Kleine Video-Tests (480×320, PyAV mit gebündeltem ffmpeg) laufen auch in CI; die langsamen Tests (`just test-all`: große Presets, 1-MB-Laufzeit, Neukodierung auf 720p/480p, ca. 50 s) noch nicht.
+# Technischer Teil
 
-Stufe `build` (nur **manuell**): In GitLab unter *Build › Pipelines* beim Job `build-image` auf ▶ klicken (erst möglich, wenn `lint` und `test` grün sind). Der Job baut das `Dockerfile` mit Kaniko (kein privilegierter Runner nötig) und lädt es in die Container Registry des Projekts als `registry…/softwareentwicklung-pp:<kurzer Commit-Hash>` (z. B. `:bfa48b1c`). Anmeldung über die eingebauten Job-Zugangsdaten; die Registry muss für das Projekt eingeschaltet sein. Danach: `docker pull <Registry-Pfad>:<Hash>`.
-
-## Definition of Done
-Eine Story ist fertig, wenn
-- [ ] alle Akzeptanzkriterien erfüllt und durch Tests belegt sind,
-- [ ] `just check` grün ist (lokal und in CI),
-- [ ] beide Teammitglieder den Code gelesen haben und erklären können,
-- [ ] verworfene oder angepasste Agent-Vorschläge notiert sind,
-- [ ] Steckbrief, Backlog und Architektur noch stimmen oder aktualisiert wurden.
-
-## Projektstruktur
-`src/vidstore/{domain,codec,video,service,cli,web}`, `tests/` spiegelt die Schichten, `scripts/` erzeugt Beispieldaten für `just showcase-*`, `Dockerfile`/`compose.yaml` für den Container, `docs/` enthält Steckbrief, Backlog, Architektur, Specs und Tagebuch, `project-course/` das laufende Arbeitsprotokoll.
-
-## Wie es technisch funktioniert
+Weiterführende Unterlagen: [`docs/projekt-briefing.md`](docs/projekt-briefing.md), [`docs/architektur.md`](docs/architektur.md), [`docs/steckbrief.md`](docs/steckbrief.md), [`docs/backlog.md`](docs/backlog.md), Specs in [`docs/specs/`](docs/specs/), [`docs/sicherheit.md`](docs/sicherheit.md), [`docs/tagebuch.md`](docs/tagebuch.md).
 
 vidstore macht aus einer beliebigen Datei ein Video, in dem jedes Bild ein Raster aus großen schwarzen/weißen (oder farbigen) Zellen ist. Jede Zelle trägt 1 bis 3 Bit. Weil das Video verlustbehaftet neu kodiert werden darf (z. B. von einer Videoplattform), ist alles mehrfach geschützt, und beim Zurückholen wird nie eine falsche Datei ausgegeben: entweder stimmt sie bitgenau, oder es gibt eine klare Fehlermeldung.
 
@@ -173,3 +170,19 @@ Die Schichten dürfen nur nach unten abhängen; `import-linter` erzwingt das bei
 - Das Container-Image läuft ohne Root-Rechte, `compose.yaml` veröffentlicht den Port nur lokal.
 - Die Messungen und die behobenen Befunde stehen in [`docs/sicherheit.md`](docs/sicherheit.md).
 - vidstore ist ein Experiment, kein Archiv: Eine Plattform kann Videos löschen oder stärker komprimieren, als die Fehlerkorrektur verkraftet. Dann scheitert das Decodieren laut, es gibt keine falsche Datei.
+
+## CI (GitLab)
+`.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Kleine Video-Tests (480×320, PyAV mit gebündeltem ffmpeg) laufen auch in CI; die langsamen Tests (`just test-all`: große Presets, 1-MB-Laufzeit, Neukodierung auf 720p/480p, ca. 50 s) noch nicht.
+
+Stufe `build` (nur **manuell**): In GitLab unter *Build › Pipelines* beim Job `build-image` auf ▶ klicken (erst möglich, wenn `lint` und `test` grün sind). Der Job baut das `Dockerfile` mit Kaniko (kein privilegierter Runner nötig) und lädt es in die Container Registry des Projekts als `registry…/softwareentwicklung-pp:<kurzer Commit-Hash>` (z. B. `:bfa48b1c`). Anmeldung über die eingebauten Job-Zugangsdaten; die Registry muss für das Projekt eingeschaltet sein. Danach: `docker pull <Registry-Pfad>:<Hash>`.
+
+## Definition of Done
+Eine Story ist fertig, wenn
+- [ ] alle Akzeptanzkriterien erfüllt und durch Tests belegt sind,
+- [ ] `just check` grün ist (lokal und in CI),
+- [ ] beide Teammitglieder den Code gelesen haben und erklären können,
+- [ ] verworfene oder angepasste Agent-Vorschläge notiert sind,
+- [ ] Steckbrief, Backlog und Architektur noch stimmen oder aktualisiert wurden.
+
+## Projektstruktur
+`src/vidstore/{domain,codec,video,service,cli,web}`, `tests/` spiegelt die Schichten, `scripts/` erzeugt Beispieldaten für `just showcase-*`, `Dockerfile`/`compose.yaml` für den Container, `docs/` enthält Steckbrief, Backlog, Architektur, Specs und Tagebuch, `project-course/` das laufende Arbeitsprotokoll.
