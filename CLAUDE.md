@@ -1,10 +1,10 @@
 # CLAUDE.md
 
-Context for Claude Code. Tool-independent rules live in `AGENTS.md` (read it too). Full course requirements: `requirements.md`.
+Context for Claude Code. Tool-independent rules live in `AGENTS.md` (read it too).
 
 ## What this project is
 Portfolio exam WP057 "Software mit KI entwickeln" (Nordakademie). A team of two builds a small software product by agent-assisted development. Project phase: weeks 4–8, presentation + live demo in week 9.
-Grading: 60 % software project · 30 % documentation with AI reflection (incl. `docs/tagebuch.md`) · 10 % presentation. **Each person is graded individually.**
+Grading: 60 % software project · 30 % documentation with AI reflection · 10 % presentation. **Each person is graded individually.**
 
 **Core principle:** the human stays responsible for architecture, specification and acceptance. You propose; the team decides. Never present "the AI did it" as justification.
 
@@ -17,12 +17,12 @@ Grading: 60 % software project · 30 % documentation with AI reflection (incl. `
 Scope: lean and clean beats large and uncontrolled. Core in ~2 weeks, whole thing ~5 weeks. Avoid a plain "Kartei"/Leitner rebuild (lecture example, graded average).
 Language: course artifacts (docs) are German; keep file names as in the course. Code identifiers: descriptive and conventional.
 
-## Deliverables (see requirements.md §2)
+## Deliverables
 - By start of week 5 (submitted in Moodle): GitLab repo link, `docs/steckbrief.md`, `docs/architektur.md`.
-- Also in repo by week 5: `docs/backlog.md` with MVP line, `.github/copilot-instructions.md`, Definition of Done, walking skeleton (builds/tests/starts with one command, green), `docs/tagebuch.md` with first entries.
-- Final: working product, README with run/test commands, `docs/specs/<Nr>-<kurzname>.md` per story, test suite (one command), security analysis reflected in product, documentation with per-person AI reflection, diary as annex, demo.
+- Also in repo by week 5: `docs/backlog.md` with MVP line, `.github/copilot-instructions.md`, Definition of Done, walking skeleton (builds/tests/starts with one command, green).
+- Final: working product, README with run/test commands, `docs/specs/<Nr>-<kurzname>.md` per story, test suite (one command), security analysis reflected in product, documentation with per-person AI reflection, demo.
 
-Templates (already created, still placeholders): `docs/steckbrief.md`, `docs/backlog.md`, `docs/architektur.md`, `docs/tagebuch.md`, `docs/specs/_template.md`.
+Templates (already created, still placeholders): `docs/steckbrief.md`, `docs/backlog.md`, `docs/architektur.md`, `docs/specs/_template.md`.
 
 ## How we work (process you must follow)
 1. **Spec-driven:** clarify -> spec (`docs/specs/`) -> team approval -> tests -> code. Behaviour changes start in the spec. A spec with open questions is not approved.
@@ -34,9 +34,6 @@ Templates (already created, still placeholders): `docs/steckbrief.md`, `docs/bac
 7. Money as exact amounts, never float.
 
 ## Documentation duty (important)
-After **each addition/step**, write an entry in `project-course/entries/NNN-<kurzname>.md` (template there) and update the index in `project-course/README.md`: prompt, context, result, decision (adopted/adapted/rejected + why), agent mistakes/rejected proposals, reflection, files changed. Never retroactively polish earlier entries.
-Also propose a draft for `docs/tagebuch.md` (the human author writes/approves it under their own name) and, for architecture decisions, a row in the decision log in `docs/architektur.md`.
-The diary needs: 2–3 entries/week, author per entry, commit reference, at least one decision deliberately against an agent proposal, concrete reflection on limits of our own project. Point these out when relevant.
 
 ## Ablauf pro Schritt und Update-Checkliste (verbindlich)
 Jeder Arbeitsschritt (neue Funktion, Entscheidung, Setup) läuft so ab und endet mit der Checkliste. Nichts davon ist optional.
@@ -55,23 +52,19 @@ Jeder Arbeitsschritt (neue Funktion, Entscheidung, Setup) läuft so ab und endet
 - [ ] `docs/backlog.md`: Story-Haken, Status, Links; Reihenfolge nur nach Teamentscheidung
 - [ ] `docs/architektur.md`: Skizze, Schichten/Module, Stack-Tabelle, Befehle, **Entscheidungsprotokoll** (auch abgelehnte Agent-Vorschläge und Alternativen)
 - [ ] `docs/steckbrief.md`: Kriterien-Check, Scope, Risiken, **Änderungsprotokoll**
-- [ ] `docs/tagebuch.md`: Eintrag (Autor, Story/Commit, an Agent gegeben, Ergebnis, Entscheidung übernommen/angepasst/abgelehnt + wie bemerkt); 2–3 Einträge pro Woche; Commit-Hash nach dem Commit nachtragen, nie rückwirkend glätten
-- [ ] `project-course/entries/NNN-*.md` + Index in `project-course/README.md` (Prompt, Kontext, Ergebnis, Entscheidung, Agentenfehler, Reflexion, geänderte Dateien)
 - [ ] `docs/projekt-briefing.md`: nur wenn sich Konzept, Struktur, Story-Reihenfolge oder offene Entscheidungen ändern
 - [ ] `README.md`: nur bei geänderten Befehlen, Voraussetzungen oder Status
 - [ ] `AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`: nur bei neuen Regeln, Befehlen oder Lehren (kurz halten, keine Widersprüche)
 - [ ] `justfile` / `.gitlab-ci.yml` / `pyproject.toml`: bei neuen Befehlen/Abhängigkeiten; Abhängigkeiten vorher prüfen (existiert, nötig, aktuell, Lizenz)
 - [ ] Offene Punkte in `CLAUDE.md` pflegen (erledigte streichen, neue ergänzen)
-Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und mindestens eine bewusste Entscheidung des Teams gegen einen Agent-Vorschlag sichtbar machen, sobald es sie gibt (nichts erfinden).
 
-**Autorenschaft:** Vor jedem Schritt wissen, für wen er ist; Einträge in Log/Tagebuch tragen diese Person als Autor:in. Commits laufen unter dem Namen der jeweiligen Person, die andere (und das Modell) als `Co-Authored-By`. Zugangsdaten und Identitäten für Commits/Push stehen nur in der lokalen, ignorierten Datei `authors.local.md`; nie in Dateien, Logs, Commit-Texten, Git-Config oder Remote-URLs schreiben.
+**Autorenschaft:** Vor jedem Schritt wissen, für wen er ist; Commits laufen unter dem Namen der jeweiligen Person, die andere (und das Modell) als `Co-Authored-By`. Zugangsdaten und Identitäten für Commits/Push stehen nur in der lokalen, ignorierten Datei `authors.local.md`; nie in Dateien, Logs, Commit-Texten, Git-Config oder Remote-URLs schreiben.
 
 **Git-Praxis:** Dateien gezielt per Pfad stagen (kein `git add -A`), vor jedem Commit `git status` prüfen; mehrere kleine, thematisch saubere Commits, Reihenfolge nach Autor:in; Arbeitsbranch `dev`, Merge nach `main` macht das Team. Nach jedem Push prüfen, dass keine Tokens in `.git/config` stehen.
 
 ## Git rules
 - **Do not commit, push or stage unless the user explicitly says so.** (The user will say when.)
 - When committing: each person commits under their own name; mark the partner with `Co-authored-by:` when working on one machine. Follow the agreed message convention (imperative, `type: description`).
-- Record commit hashes in `project-course/` entries and the diary after the commit.
 
 ## Open points
 - Specs 01–11 are implemented but still unapproved by both members (names and date missing in each spec).
@@ -80,5 +73,5 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 - Container: the first run of the manual CI job `build-image` in GitLab was not observed by the agent. Kaniko v1.23.2 is archived upstream.
 - Licence: PyAV bundles FFmpeg with libx264 (GPL); distributing the container image is not legally reviewed.
 - Security: `docs/sicherheit.md` has all findings S1–S7 fixed; low leftovers and the dropped cross-site checks are noted there. Starlette suggests `httpx2` for its TestClient, provenance not checked, still on `httpx`.
-- Parallel rendering was measured and not adopted (backlog Story 11, `project-course/entries/023-paralleles-rendern.md`).
+- Parallel rendering was measured and not adopted (backlog Story 11).
 - Week 5–8 handouts not available; re-check security/licence requirements against the week-8 handout. Submission deadline: check Moodle.

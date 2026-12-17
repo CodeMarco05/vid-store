@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Tool-independent instructions for any coding agent in this repo. Keep short. Hard rules need automatic checks; this file only steers softly.
-Full course requirements: `requirements.md`. Claude-specific context: `CLAUDE.md`.
+Claude-specific context: `CLAUDE.md`.
 
 ## Project
 WP057 "Software mit KI entwickeln" – portfolio exam. Team of two. **Candidate idea: vidstore (unconfirmed)** – read `docs/projekt-briefing.md` for concept, layers, flows, rules and lessons.
@@ -11,13 +11,11 @@ The human owns architecture, specification and acceptance. The agent proposes, t
 ```
 README.md                 run/test commands + Definition of Done
 AGENTS.md / CLAUDE.md     agent instructions
-requirements.md           consolidated course requirements
 docs/
   projekt-briefing.md       project knowledge base for agent sessions
-  steckbrief.md  backlog.md  architektur.md  tagebuch.md
+  steckbrief.md  backlog.md  architektur.md
   specs/<Nr>-<kurzname>.md   one spec per story
   adr/NNN-*.md               optional decision records
-project-course/           our running log: what we asked, what happened (see its README)
 .github/copilot-instructions.md
 src/    tests/            (stack TBD)
 ```
@@ -60,16 +58,13 @@ Jeder Arbeitsschritt (neue Funktion, Entscheidung, Setup) läuft so ab und endet
 - [ ] `docs/backlog.md`: Story-Haken, Status, Links; Reihenfolge nur nach Teamentscheidung
 - [ ] `docs/architektur.md`: Skizze, Schichten/Module, Stack-Tabelle, Befehle, **Entscheidungsprotokoll** (auch abgelehnte Agent-Vorschläge und Alternativen)
 - [ ] `docs/steckbrief.md`: Kriterien-Check, Scope, Risiken, **Änderungsprotokoll**
-- [ ] `docs/tagebuch.md`: Eintrag (Autor, Story/Commit, an Agent gegeben, Ergebnis, Entscheidung übernommen/angepasst/abgelehnt + wie bemerkt); 2–3 Einträge pro Woche; Commit-Hash nach dem Commit nachtragen, nie rückwirkend glätten
-- [ ] `project-course/entries/NNN-*.md` + Index in `project-course/README.md` (Prompt, Kontext, Ergebnis, Entscheidung, Agentenfehler, Reflexion, geänderte Dateien)
 - [ ] `docs/projekt-briefing.md`: nur wenn sich Konzept, Struktur, Story-Reihenfolge oder offene Entscheidungen ändern
 - [ ] `README.md`: nur bei geänderten Befehlen, Voraussetzungen oder Status
 - [ ] `AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`: nur bei neuen Regeln, Befehlen oder Lehren (kurz halten, keine Widersprüche)
 - [ ] `justfile` / `.gitlab-ci.yml` / `pyproject.toml`: bei neuen Befehlen/Abhängigkeiten; Abhängigkeiten vorher prüfen (existiert, nötig, aktuell, Lizenz)
 - [ ] Offene Punkte in `CLAUDE.md` pflegen (erledigte streichen, neue ergänzen)
-Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und mindestens eine bewusste Entscheidung des Teams gegen einen Agent-Vorschlag sichtbar machen, sobald es sie gibt (nichts erfinden).
 
-**Autorenschaft:** Vor jedem Schritt wissen, für wen er ist; Einträge in Log/Tagebuch tragen diese Person als Autor:in. Commits laufen unter dem Namen der jeweiligen Person, die andere (und das Modell) als `Co-Authored-By`. Zugangsdaten und Identitäten für Commits/Push stehen nur in der lokalen, ignorierten Datei `authors.local.md`; nie in Dateien, Logs, Commit-Texten, Git-Config oder Remote-URLs schreiben.
+**Autorenschaft:** Vor jedem Schritt wissen, für wen er ist; Commits laufen unter dem Namen der jeweiligen Person, die andere (und das Modell) als `Co-Authored-By`. Zugangsdaten und Identitäten für Commits/Push stehen nur in der lokalen, ignorierten Datei `authors.local.md`; nie in Dateien, Logs, Commit-Texten, Git-Config oder Remote-URLs schreiben.
 
 **Git-Praxis:** Dateien gezielt per Pfad stagen (kein `git add -A`), vor jedem Commit `git status` prüfen; mehrere kleine, thematisch saubere Commits, Reihenfolge nach Autor:in; Arbeitsbranch `dev`, Merge nach `main` macht das Team. Nach jedem Push prüfen, dass keine Tokens in `.git/config` stehen.
 
@@ -77,6 +72,4 @@ Im Diary/`project-course` **eigene Fehler des Agenten ehrlich festhalten** und m
 - [ ] All acceptance criteria met and proven by tests
 - [ ] Lint + tests green with one command (locally and CI)
 - [ ] Both team members read the code and can explain it
-- [ ] Rejected/adjusted agent proposals noted (tagebuch + decision log)
 - [ ] Steckbrief, backlog, architecture still correct or updated
-- [ ] `project-course/` entry written

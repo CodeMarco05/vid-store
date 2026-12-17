@@ -1,7 +1,6 @@
 # Sicherheits- und Stabilitätsanalyse – vidstore
 
 **Stand:** 2026-12-05 · **Autor:** Marco Brandt (Auftrag und Auswertung), durchgeführt mit dem Agenten (Claude Sonnet 5.5) · **Status:** Befunde gemessen; Behebung läuft Befund für Befund (siehe Spalte „Status“ und `docs/specs/11-haertung.md`). Die Analyse selbst hat am Produkt nichts geändert.
-Ablauf und Prompts: `project-course/entries/021-sicherheitsanalyse.md`.
 
 ## Auftrag und Vorgehen
 Auftrag: das ganze Projekt auf Stellen prüfen, an denen Sicherheitsprobleme entstehen oder die App abstürzen kann.

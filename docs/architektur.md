@@ -139,7 +139,7 @@ Reihenfolge beim Encode: **Datei → Chunks → Nachrichtenblock (Header + CRC32
 - `video/writer.py` `write_video(frames, path, fps)`: H.264 (`libx264`), CRF 18, x264-Voreinstellung `medium`, `yuv420p`, Container immer mp4. `video/reader.py` `read_video(path)`: Bilder als RGB, eins nach dem anderen. Der Adapter kennt nur Bilder (import-linter: `video` importiert weder `codec` noch `cli`).
 - `VideoTranscoder` setzt den Port `Transcoder` um: Encode = `file_info` → Strom → `<ziel>.part` → Selbstprüfung (Decode + sha256) → `os.replace`; Decode = Teildatei im Zielordner → Prüfung → `os.replace`; ohne OUTPUT gespeicherter Name im aktuellen Ordner, nie überschreiben. Bei jedem Fehler wird die Teildatei gelöscht, ein altes Ziel bleibt.
 - Writer/Reader werden hineingereicht: Fehlerfälle (Schreibfehler, verfälschtes Video) sind ohne echtes Video testbar.
-- Messung (MacBook, 10 Kerne, ein Prozess): 1 MB mit `bw-hd` ≈ 17,5 s Encode inkl. Selbstprüfung, ≈ 7,6 s Decode. Aufteilung (2026-12-06): Encode ohne Selbstprüfung 9,8 s = Reed-Solomon 27 %, Zeichnen (numpy) 25 %, x264 und Schreiben 48 %; Decode = PyAV 5 %, Zellen lesen (numpy) 41 %, Reed-Solomon 54 %. Ein Versuch mit parallelen Prozessen (nicht übernommen) brachte Encode 1,5×, Decode 2,4×, Standard-`encode` 1,7× bei identischem Ergebnis, siehe Story 11 und `project-course/entries/023-paralleles-rendern.md`.
+- Messung (MacBook, 10 Kerne, ein Prozess): 1 MB mit `bw-hd` ≈ 17,5 s Encode inkl. Selbstprüfung, ≈ 7,6 s Decode. Aufteilung (2026-12-06): Encode ohne Selbstprüfung 9,8 s = Reed-Solomon 27 %, Zeichnen (numpy) 25 %, x264 und Schreiben 48 %; Decode = PyAV 5 %, Zellen lesen (numpy) 41 %, Reed-Solomon 54 %. Ein Versuch mit parallelen Prozessen (nicht übernommen) brachte Encode 1,5×, Decode 2,4×, Standard-`encode` 1,7× bei identischem Ergebnis, siehe Story 11.
 
 ## Trägerfilm (implementiert, `codec/carrier.py`, `video/carrier.py`)
 
@@ -224,4 +224,4 @@ Eine Zeile pro wichtiger Entscheidung. Abgelehnte Agent-Vorschläge gehören aus
 | 2026-12-06 | Paralleles Rendern/Lesen mit Prozess-Pool **getestet, nicht übernommen** | Gemessen: Encode 1,5×, Decode 2,4×, Standard-`encode` 1,7×, Ausgabe byte-identisch; Kosten: Komplexität (Pool bei Abbruch/Plattengrenze beenden), Speicher, alle Kerne belegt; Entscheidung beim Team | Kompiliertes Reed-Solomon, PyAV-Hochskalierung (ungetestet) |
 | offen | Persistente Daten / Datenbank | Kurskriterium; Team und Dozent müssen entscheiden | Agent-Vorschlag aus Anlauf 1 (SQLite für Presets/Job-Historie) wurde dort vom Team verworfen; hier neu zu bewerten |
 
-> Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen, auch das gehört ins Tagebuch).
+> Hinweis: Die Zeilen oben übernehmen bewährte Entscheidungen aus dem ersten Anlauf als **Vorschlag**; sie gelten erst, wenn das Team sie bestätigt (Ablehnung/Anpassung hier eintragen).

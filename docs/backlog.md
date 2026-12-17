@@ -70,7 +70,7 @@ Als Nutzer will ich Videos prüfen und verständliche Fehler sehen.
 - Spec: [`07-traegerfilm.md`](specs/07-traegerfilm.md) (Entwurf, umgesetzt, Freigabe ausstehend). Auf Wunsch vor der MVP-Linie umgesetzt; Reihenfolge-Abweichung offen vermerkt.
 
 ## Story 11 – Beschleunigung durch parallele Prozesse (nur ein Versuch)
-- [x] Versuch 2026-12-06, nur gemessen und nicht übernommen (Eintrag `project-course/entries/023-paralleles-rendern.md`): 1 MB, `bw-hd`, 10 Kerne. Encode ohne Selbstprüfung 9,8 s → 6,5 s (1,5×), Decode 7,6 s → 3,2 s (2,4× mit 4 Prozessen), Standard-`encode` mit Selbstprüfung 17,5 s → 10,1 s (1,7×); die parallel erzeugten Videos sind byte-identisch zum seriellen. Eine Umsetzung im Produkt gibt es nicht.
+- [x] Versuch 2026-12-06, nur gemessen und nicht übernommen: 1 MB, `bw-hd`, 10 Kerne. Encode ohne Selbstprüfung 9,8 s → 6,5 s (1,5×), Decode 7,6 s → 3,2 s (2,4× mit 4 Prozessen), Standard-`encode` mit Selbstprüfung 17,5 s → 10,1 s (1,7×); die parallel erzeugten Videos sind byte-identisch zum seriellen. Eine Umsetzung im Produkt gibt es nicht.
 
 ## Story 12 – Weboberfläche (`just serve`)
 Als Nutzer:in will ich im Browser Dateien hochladen, mit allen Einstellungen umwandeln, zurückholen und herunterladen, ohne dass etwas liegen bleibt. (Auf Wunsch zusätzlich gebaut, außerhalb der MVP-Reihenfolge.)

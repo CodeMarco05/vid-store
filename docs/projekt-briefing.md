@@ -1,11 +1,11 @@
 # Projekt-Briefing (für Claude und andere Agenten-Sessions)
 
-Zweck: Damit jede neue Session das Projekt ohne Vorwissen sauber aufbauen kann. Das hier ist die **Wissensbasis aus dem ersten Anlauf**, bewusst *ohne* dessen Code, Historie und Tagebuch. Der erste Anlauf zählt nicht (Feedback: neu anfangen). Dieses Repo startet sauber; nichts aus dem alten Ordner wird kopiert oder importiert.
+Zweck: Damit jede neue Session das Projekt ohne Vorwissen sauber aufbauen kann. Das hier ist die **Wissensbasis aus dem ersten Anlauf**, bewusst *ohne* dessen Code und Historie. Der erste Anlauf zählt nicht (Feedback: neu anfangen). Dieses Repo startet sauber; nichts aus dem alten Ordner wird kopiert oder importiert.
 
 > **Status der Idee: Kandidat "vidstore", noch nicht bestätigt.** Marco und Carlo bestätigen die Idee (und die offene Frage "Persistente Daten", siehe §9), bevor `docs/steckbrief.md` ausgefüllt wird. Bis dahin ist dies ein Entwurf, kein Beschluss.
 > Alter Anlauf (nur zum Nachlesen, nicht Teil dieses Repos, nicht übernehmen): `~/Documents/software-entwicklung-pp`.
 
-Kursregeln: `requirements.md`. Prozess und Git-Regeln: `CLAUDE.md`, `AGENTS.md`.
+Prozess und Git-Regeln: `CLAUDE.md`, `AGENTS.md`.
 
 ---
 
@@ -112,4 +112,4 @@ Stand 2026-11-13: Chunking, Frame-Header und Fehlerkorrektur sind als eigenstän
 - Messungen (Stärke, Robustheit) nur mit synthetischem Träger → mit echtem Film prüfen.
 
 ## 11. Dokumentationspflichten (Erinnerung)
-Nach jedem Schritt: Eintrag in `project-course/entries/`; Tagebuch-Entwurf für `docs/tagebuch.md` (Autor schreibt unter eigenem Namen); Architekturentscheidungen ins Entscheidungsprotokoll, **inkl. abgelehnter Agent-Vorschläge**; mindestens eine bewusste Entscheidung gegen den Agenten (Diary-Kriterium) sichtbar machen. Commits nur auf Ansage; beide Personen committen unter eigenem Namen.
+Nach jedem Schritt: Architekturentscheidungen ins Entscheidungsprotokoll, **inkl. abgelehnter Agent-Vorschläge**; bewusste Entscheidungen gegen den Agenten sichtbar machen. Commits nur auf Ansage; beide Personen committen unter eigenem Namen.
