@@ -171,10 +171,10 @@ Die Schichten dürfen nur nach unten abhängen; `import-linter` erzwingt das bei
 - Die Messungen und die behobenen Befunde stehen in [`docs/sicherheit.md`](docs/sicherheit.md).
 - vidstore ist ein Experiment, kein Archiv: Eine Plattform kann Videos löschen oder stärker komprimieren, als die Fehlerkorrektur verkraftet. Dann scheitert das Decodieren laut, es gibt keine falsche Datei.
 
-### CI (GitLab)
-`.gitlab-ci.yml` läuft bei jedem Push (Branches, Tags, Merge Requests; ohne doppelte Pipelines) auf dem Docker-Runner mit dem Tag `build`: Stufe `lint` (`just lint types arch`) und Stufe `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml`, im Merge Request sichtbar). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt die Pipeline fehl. Kleine Video-Tests (480×320, PyAV mit gebündeltem ffmpeg) laufen auch in CI; die langsamen Tests (`just test-all`: große Presets, 1-MB-Laufzeit, Neukodierung auf 720p/480p, ca. 50 s) noch nicht.
+### CI (GitHub Actions)
+`.github/workflows/ci.yml` läuft bei jedem Push und Pull Request mit zwei Jobs: `lint` (`just lint types arch`) und `test` (`just test-ci`, schnelle Tests mit JUnit-Bericht `report.xml` als Artefakt). Es sind dieselben `just`-Rezepte wie bei `just check`. `uv.lock` wird in CI nicht verändert (`UV_FROZEN`): passt es nicht zu `pyproject.toml`, schlägt der Lauf fehl. Kleine Video-Tests (480×320, PyAV mit gebündeltem ffmpeg) laufen auch in CI; die langsamen Tests (`just test-all`, ca. 50 s) noch nicht.
 
-Stufe `build` (nur **manuell**): In GitLab unter *Build › Pipelines* beim Job `build-image` auf ▶ klicken (erst möglich, wenn `lint` und `test` grün sind). Der Job baut das `Dockerfile` mit Kaniko (kein privilegierter Runner nötig) und lädt es in die Container Registry des Projekts als `registry…/softwareentwicklung-pp:<kurzer Commit-Hash>` (z. B. `:bfa48b1c`). Anmeldung über die eingebauten Job-Zugangsdaten; die Registry muss für das Projekt eingeschaltet sein. Danach: `docker pull <Registry-Pfad>:<Hash>`.
+Job `build-image` (nur **manuell**): unter *Actions › CI › Run workflow* das Häkchen `build_image` setzen. Er läuft erst nach grünem `lint` und `test`, baut das `Dockerfile` und lädt das Image als `ghcr.io/<besitzer>/<repo>:<kurzer Commit-Hash>` in die GitHub Container Registry hoch (Anmeldung mit dem eingebauten `GITHUB_TOKEN`). Danach: `docker pull ghcr.io/<besitzer>/<repo>:<Hash>`.
 
 ### Definition of Done
 Eine Story ist fertig, wenn
